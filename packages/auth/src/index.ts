@@ -48,6 +48,7 @@ export {
 // ── Session Issuer ───────────────────────────────────────────────────
 export {
   createSessionIssuer,
+  deriveSessionKey,
   type SessionIssuerOptions,
 } from './session';
 

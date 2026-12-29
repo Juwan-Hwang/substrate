@@ -6,7 +6,13 @@
  * Zero database / Redis dependency (ideal for serverless & edge runtimes).
  */
 
-import { base64UrlDecode, base64UrlEncode, hmacSha256, verifyHmacSha256 } from './crypto';
+import {
+  base64UrlDecode,
+  base64UrlEncode,
+  hmacSha256,
+  sha256Hex,
+  verifyHmacSha256,
+} from './crypto';
 import type { SessionIssuer, SessionPayload } from './types';
 
 export interface SessionIssuerOptions {
@@ -15,12 +21,25 @@ export interface SessionIssuerOptions {
 }
 
 function generateSecureNonce(bytesCount = 16): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    const bytes = new Uint8Array(bytesCount);
-    crypto.getRandomValues(bytes);
-    return base64UrlEncode(bytes);
-  }
-  return Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+  // Web Crypto is available in every supported runtime (Node >= 22, Bun, edge workers).
+  // Never fall back to Math.random(): session nonces must be unpredictable.
+  const bytes = new Uint8Array(bytesCount);
+  crypto.getRandomValues(bytes);
+  return base64UrlEncode(bytes);
+}
+
+/** Domain-separation label for session signing keys. Bump the version to rotate all sessions. */
+const SESSION_KEY_LABEL = 'substrate/session-signing-key/v1';
+
+/**
+ * Derives a dedicated session-signing key from a shared secret (for example the admin
+ * password), so the raw secret is never used directly as an HMAC key and session tokens
+ * cannot be replayed as, or confused with, the static credential.
+ *
+ * For the strongest guarantees, pass a separate high-entropy `sessionSecret` instead.
+ */
+export function deriveSessionKey(secret: string): string {
+  return `${SESSION_KEY_LABEL}:${sha256Hex(`${SESSION_KEY_LABEL}\0${secret}`)}`;
 }
 
 /**
@@ -83,12 +102,19 @@ export function createSessionIssuer(
         const json = base64UrlDecode(encodedPayload);
         const payload = JSON.parse(json) as SessionPayload;
 
-        if (typeof payload.subject !== 'string' || typeof payload.exp !== 'number') {
+        if (
+          typeof payload !== 'object' ||
+          payload === null ||
+          typeof payload.subject !== 'string' ||
+          typeof payload.exp !== 'number' ||
+          typeof payload.iat !== 'number'
+        ) {
           return null;
         }
 
         const now = Math.floor(Date.now() / 1000);
-        if (payload.exp < now) {
+        // Reject tokens issued in the future (allow 60s clock skew) and expired tokens.
+        if (payload.iat > now + 60 || payload.exp <= now) {
           // Expired
           return null;
         }

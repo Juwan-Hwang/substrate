@@ -8,7 +8,7 @@
  */
 
 import { timingSafeEqualStrings } from './crypto';
-import { createSessionIssuer } from './session';
+import { createSessionIssuer, deriveSessionKey } from './session';
 import type {
   ExtractClientIpOptions,
   LoginHandlerOptions,
@@ -25,16 +25,32 @@ export interface InMemoryRateLimiterOptions {
   readonly maxAttempts?: number;
   /** Cooldown window in seconds (default: 60). */
   readonly windowSeconds?: number;
+  /**
+   * Upper bound on tracked keys (default: 10_000). Expired entries are swept first; when the
+   * map is still full the oldest entry is evicted, so memory stays bounded under key floods.
+   */
+  readonly maxKeys?: number;
 }
 
 /**
  * Creates an in-memory IP rate limiter.
+ *
+ * Suitable for single-instance deployments. For multi-instance or serverless deployments,
+ * pass a shared implementation of `RateLimiter` (for example one backed by Redis or a
+ * Durable Object) so limits are enforced across instances.
  */
 export function createInMemoryRateLimiter(options: InMemoryRateLimiterOptions = {}): RateLimiter {
-  const maxAttempts = options.maxAttempts ?? 5;
-  const windowMs = (options.windowSeconds ?? 60) * 1000;
+  const maxAttempts = Math.max(1, options.maxAttempts ?? 5);
+  const windowMs = Math.max(1, options.windowSeconds ?? 60) * 1000;
+  const maxKeys = Math.max(1, options.maxKeys ?? 10_000);
 
   const storage = new Map<string, { count: number; resetAt: number }>();
+
+  function sweep(now: number): void {
+    for (const [key, entry] of storage) {
+      if (entry.resetAt <= now) storage.delete(key);
+    }
+  }
 
   return {
     check(key: string): RateLimiterCheckResult {
@@ -62,11 +78,21 @@ export function createInMemoryRateLimiter(options: InMemoryRateLimiterOptions = 
       const now = Date.now();
       const entry = storage.get(key);
 
-      if (!entry || entry.resetAt <= now) {
-        storage.set(key, { count: 1, resetAt: now + windowMs });
-      } else {
+      if (entry && entry.resetAt > now) {
         entry.count += 1;
+        return;
       }
+
+      if (!entry && storage.size >= maxKeys) {
+        sweep(now);
+        if (storage.size >= maxKeys) {
+          // Map preserves insertion order: the first key is the oldest.
+          const oldest = storage.keys().next().value;
+          if (oldest !== undefined) storage.delete(oldest);
+        }
+      }
+
+      storage.set(key, { count: 1, resetAt: now + windowMs });
     },
 
     reset(key: string): void {
@@ -75,40 +101,92 @@ export function createInMemoryRateLimiter(options: InMemoryRateLimiterOptions = 
   };
 }
 
+/** Fallback key used when no trustworthy client address is available. */
+const UNKNOWN_CLIENT_IP = '127.0.0.1';
+
+function firstHeaderValue(request: Request, name: string): string | null {
+  const value = request.headers.get(name);
+  if (!value) return null;
+  const first = value.split(',')[0]?.trim();
+  return first || null;
+}
+
+function isCloudflareWorkersRuntime(): boolean {
+  return typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers';
+}
+
+function isVercelRuntime(): boolean {
+  return typeof process !== 'undefined' && Boolean(process.env?.VERCEL);
+}
+
 /**
- * Extracts client IP from request headers with priority given to managed proxy headers.
- * Precedence:
- * 1. Explicit `options.proxyHeader`
- * 2. Cloudflare `CF-Connecting-IP`
- * 3. Nginx / reverse proxy `X-Real-IP`
- * 4. `X-Forwarded-For` (when `trustProxy` is not explicitly false)
- * 5. Loopback fallback (`127.0.0.1`)
+ * Extracts the client IP used as the rate-limit key.
+ *
+ * Forwarding headers are client-controlled unless a trusted proxy overwrites them, so they are
+ * only read when trust is established:
+ *
+ * 1. `options.proxyHeader` — always read when set (you are asserting your proxy sets it).
+ * 2. `trustProxy: true` — reads `CF-Connecting-IP`, then `X-Real-IP`, then the first
+ *    `X-Forwarded-For` entry.
+ * 3. `trustProxy` unset — auto-detects the platform: on Cloudflare Workers only
+ *    `CF-Connecting-IP` is read; on Vercel `X-Real-IP` / `X-Forwarded-For` are read
+ *    (both are overwritten by the platform edge). Elsewhere no forwarding header is trusted.
+ * 4. `trustProxy: false` — no forwarding header is read.
+ *
+ * Falls back to a shared loopback key when no trustworthy address exists.
  */
 export function extractClientIp(request: Request, options: ExtractClientIpOptions = {}): string {
   if (options.proxyHeader) {
-    const custom = request.headers.get(options.proxyHeader);
-    if (custom?.trim()) return custom.trim();
+    const custom = firstHeaderValue(request, options.proxyHeader);
+    if (custom) return custom;
   }
 
-  // 1. Cloudflare edge header (sanitized by Cloudflare edge)
-  const cfConnectingIp = request.headers.get('cf-connecting-ip');
-  if (cfConnectingIp?.trim()) return cfConnectingIp.trim();
-
-  // 2. Nginx / Caddy upstream header
-  const xRealIp = request.headers.get('x-real-ip');
-  if (xRealIp?.trim()) return xRealIp.trim();
-
-  // 3. X-Forwarded-For
-  if (options.trustProxy !== false) {
-    const xForwardedFor = request.headers.get('x-forwarded-for');
-    if (xForwardedFor) {
-      const first = xForwardedFor.split(',')[0]?.trim();
-      if (first) return first;
-    }
+  if (options.trustProxy === false) {
+    return UNKNOWN_CLIENT_IP;
   }
 
-  return '127.0.0.1';
+  if (options.trustProxy === true) {
+    return (
+      firstHeaderValue(request, 'cf-connecting-ip') ??
+      firstHeaderValue(request, 'x-real-ip') ??
+      firstHeaderValue(request, 'x-forwarded-for') ??
+      UNKNOWN_CLIENT_IP
+    );
+  }
+
+  if (isCloudflareWorkersRuntime()) {
+    return firstHeaderValue(request, 'cf-connecting-ip') ?? UNKNOWN_CLIENT_IP;
+  }
+
+  if (isVercelRuntime()) {
+    return (
+      firstHeaderValue(request, 'x-real-ip') ??
+      firstHeaderValue(request, 'x-forwarded-for') ??
+      UNKNOWN_CLIENT_IP
+    );
+  }
+
+  return UNKNOWN_CLIENT_IP;
 }
+
+function buildCookie(
+  name: string,
+  value: string,
+  attrs: { path: string; maxAge: number; sameSite: 'Lax' | 'Strict' | 'None'; secure: boolean },
+): string {
+  const parts = [
+    `${name}=${value}`,
+    `Path=${attrs.path}`,
+    `Max-Age=${attrs.maxAge}`,
+    'HttpOnly',
+    `SameSite=${attrs.sameSite}`,
+  ];
+  // Browsers reject SameSite=None cookies without Secure.
+  if (attrs.secure || attrs.sameSite === 'None') parts.push('Secure');
+  return parts.join('; ');
+}
+
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' } as const;
 
 /**
  * Framework-agnostic route handler factory for admin login.
@@ -125,12 +203,15 @@ export function createLoginHandler(
   const cookieName = options.cookieName ?? 'substrate_session';
   const maxAge = options.maxAgeSeconds ?? 60 * 60 * 24 * 7; // 7 days
   const rateLimiter = options.rateLimiter ?? createInMemoryRateLimiter();
+  const signingSecret = options.sessionSecret ?? (secret ? deriveSessionKey(secret) : undefined);
   const sessionIssuer =
     options.sessionIssuer ??
-    (secret ? createSessionIssuer(secret, { defaultTtlSeconds: maxAge }) : null);
+    (signingSecret ? createSessionIssuer(signingSecret, { defaultTtlSeconds: maxAge }) : null);
   const path = options.path ?? '/';
   const sameSite = options.sameSite ?? 'Lax';
-  const secureCookie = options.secureCookie ?? process.env.NODE_ENV === 'production';
+  const secureCookie =
+    options.secureCookie ??
+    (typeof process !== 'undefined' && process.env?.NODE_ENV === 'production');
 
   return async (request: Request): Promise<Response> => {
     if (request.method !== 'POST') {
@@ -206,25 +287,19 @@ export function createLoginHandler(
     // ── Issue Session & Set Cookie ─────────────────────────────────
     const sessionToken = await sessionIssuer.issue('admin', maxAge);
 
-    const cookieParts = [
-      `${cookieName}=${encodeURIComponent(sessionToken)}`,
-      `Path=${path}`,
-      `Max-Age=${maxAge}`,
-      'HttpOnly',
-      `SameSite=${sameSite}`,
-    ];
-
-    if (secureCookie) {
-      cookieParts.push('Secure');
-    }
-
-    const setCookieHeader = cookieParts.join('; ');
+    const setCookieHeader = buildCookie(cookieName, encodeURIComponent(sessionToken), {
+      path,
+      maxAge,
+      sameSite,
+      secure: secureCookie,
+    });
 
     return Response.json(
       { success: true, subject: 'admin' },
       {
         status: 200,
         headers: {
+          ...NO_STORE_HEADERS,
           'Set-Cookie': setCookieHeader,
         },
       },
@@ -241,6 +316,10 @@ export function createLogoutHandler(
 ): (request: Request) => Promise<Response> {
   const cookieName = options.cookieName ?? 'substrate_session';
   const path = options.path ?? '/';
+  const sameSite = options.sameSite ?? 'Lax';
+  const secureCookie =
+    options.secureCookie ??
+    (typeof process !== 'undefined' && process.env?.NODE_ENV === 'production');
 
   return async (request: Request): Promise<Response> => {
     if (request.method !== 'POST') {
@@ -250,15 +329,19 @@ export function createLogoutHandler(
       );
     }
 
-    const cookieParts = [`${cookieName}=`, `Path=${path}`, 'Max-Age=0', 'HttpOnly', 'SameSite=Lax'];
-
-    const setCookieHeader = cookieParts.join('; ');
+    const setCookieHeader = buildCookie(cookieName, '', {
+      path,
+      maxAge: 0,
+      sameSite,
+      secure: secureCookie,
+    });
 
     return Response.json(
       { success: true, message: 'Logged out successfully.' },
       {
         status: 200,
         headers: {
+          ...NO_STORE_HEADERS,
           'Set-Cookie': setCookieHeader,
         },
       },

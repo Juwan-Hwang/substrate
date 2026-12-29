@@ -7,25 +7,50 @@
  */
 
 import { timingSafeEqualStrings } from './crypto';
-import { createSessionIssuer } from './session';
+import { createSessionIssuer, deriveSessionKey } from './session';
 import type { AdminIdentity, AdminIdentityProvider, StaticTokenProviderOptions } from './types';
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
+/** Headers that only a reverse proxy adds; their presence means the request did not originate on this machine. */
+const FORWARDING_HEADERS = [
+  'x-forwarded-for',
+  'x-forwarded-host',
+  'forwarded',
+  'x-real-ip',
+  'cf-connecting-ip',
+];
+
 /**
  * Development-only provider: trusts loopback requests without credentials.
- * Non-loopback hosts are strictly denied — development mode must not be remotely mutable.
+ *
+ * Hardening:
+ * - Always denies when `NODE_ENV === 'production'`, so a misconfigured deploy can never
+ *   grant unauthenticated admin access (the Host header is client-controlled).
+ * - Denies any request carrying reverse-proxy forwarding headers, since those indicate the
+ *   request was relayed from another machine.
+ * - Non-loopback hosts are strictly denied.
  */
 export function createDevelopmentIdentityProvider(): AdminIdentityProvider {
   return {
     resolve(request: Request): AdminIdentity | null {
+      if (typeof process !== 'undefined' && process.env?.NODE_ENV === 'production') {
+        return null;
+      }
+
+      for (const header of FORWARDING_HEADERS) {
+        if (request.headers.has(header)) return null;
+      }
+
       let hostname: string;
       try {
         hostname = new URL(request.url).hostname;
       } catch {
-        const hostHeader = request.headers.get('host') || request.headers.get('x-forwarded-host');
+        const hostHeader = request.headers.get('host');
         if (!hostHeader) return null;
-        hostname = hostHeader.split(':')[0] ?? '';
+        hostname = hostHeader.startsWith('[')
+          ? hostHeader.slice(0, hostHeader.indexOf(']') + 1)
+          : (hostHeader.split(':')[0] ?? '');
       }
 
       if (!LOOPBACK_HOSTS.has(hostname)) {
@@ -79,7 +104,9 @@ export function createStaticTokenIdentityProvider(
 ): AdminIdentityProvider {
   const cookieName = options.cookieName ?? 'substrate_session';
   const headerName = options.headerName ?? 'authorization';
-  const sessionIssuer = options.sessionIssuer ?? (secret ? createSessionIssuer(secret) : null);
+  const signingSecret = options.sessionSecret ?? (secret ? deriveSessionKey(secret) : undefined);
+  const sessionIssuer =
+    options.sessionIssuer ?? (signingSecret ? createSessionIssuer(signingSecret) : null);
 
   return {
     async resolve(request: Request): Promise<AdminIdentity | null> {

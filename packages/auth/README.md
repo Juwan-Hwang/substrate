@@ -12,7 +12,7 @@ Provides domain-agnostic identity contracts (elevated to `@substrate-platform/co
 - ⚡ **Zero-VPS / Stateless Sessions**: Signed Web Crypto HMAC-SHA256 tokens with embedded cryptographically random nonces and expiration (`exp`). Requires no Redis or database session store.
 - 🛡️ **Timing-Safe Evaluation**: SHA-256 digest hashing + constant-time comparison prevents side-channel timing attacks.
 - 🛑 **Fail-Closed by Design**: Automatically denies all requests if the secret is unset or empty, returning generic error messages without leaking server configuration state.
-- 💻 **Loopback Development Trust**: `createDevelopmentIdentityProvider()` automatically trusts `localhost` / `127.0.0.1` / `::1` while strictly denying remote requests.
+- 💻 **Loopback Development Trust**: `createDevelopmentIdentityProvider()` trusts `localhost` / `127.0.0.1` / `::1` in development only. It always denies in production (`NODE_ENV=production`) and denies any request relayed through a proxy.
 - ⏱️ **Brute-Force Rate Limiting**: Built-in in-memory IP cooldown rate limiter with pluggable interface and reverse proxy header awareness.
 - 🚦 **Route Guards & Open Redirect Defense**: Framework-agnostic `guardApi` (403 JSON), `guardPage` (307 redirect with `returnTo`), and `sanitizeReturnTo` path sanitization.
 
@@ -64,9 +64,17 @@ export class RedisRateLimiter implements RateLimiter {
 ### 1. Configure Secrets in Environment
 
 ```env
-# Shared secret for static tokens and session signing
+# Admin password / static token
 AUTH_SECRET="your-high-entropy-random-secret"
+# Dedicated session-signing key (recommended). Generate with: openssl rand -base64 32
+AUTH_SESSION_SECRET="another-high-entropy-random-secret"
 ```
+
+Session cookies are never signed with `AUTH_SECRET` directly. Pass
+`sessionSecret` to both the login handler and the identity provider; when it is
+omitted, a signing key is derived from `secret` with `deriveSessionKey()`. If you
+build your own issuer (for example for passkeys), use the same key:
+`createSessionIssuer(process.env.AUTH_SESSION_SECRET)`.
 
 ### 2. Configure Identity Provider
 
@@ -81,7 +89,9 @@ import {
 
 export function getAdminIdentityProvider(): AdminIdentityProvider {
   if (process.env.NODE_ENV === 'production') {
-    return createStaticTokenIdentityProvider(process.env.AUTH_SECRET);
+    return createStaticTokenIdentityProvider(process.env.AUTH_SECRET, {
+      sessionSecret: process.env.AUTH_SESSION_SECRET,
+    });
   }
   return createDevelopmentIdentityProvider();
 }
@@ -95,8 +105,11 @@ import { createLoginHandler } from '@substrate-platform/auth';
 
 export const POST = createLoginHandler({
   secret: process.env.AUTH_SECRET,
+  sessionSecret: process.env.AUTH_SESSION_SECRET,
   cookieName: 'substrate_session',
-  trustProxy: true, // Prioritizes CF-Connecting-IP, X-Real-IP, and X-Forwarded-For
+  // Rate-limit key: by default only platform-guaranteed headers are trusted
+  // (CF-Connecting-IP on Cloudflare Workers, X-Real-IP/X-Forwarded-For on Vercel).
+  // Set trustProxy: true only behind a proxy that overwrites forwarding headers.
 });
 ```
 
@@ -213,11 +226,12 @@ import {
 
 const rp = {
   rpID: process.env.NEXT_PUBLIC_RP_ID ?? 'localhost',
-  rpName: 'Aevum Platform',
+  rpName: 'My Site',
   expectedOrigins: [process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'],
 };
 
-const sessionIssuer = createSessionIssuer(process.env.AUTH_SECRET);
+// Must use the same key as the identity provider that verifies sessions.
+const sessionIssuer = createSessionIssuer(process.env.AUTH_SESSION_SECRET);
 
 // Registration (Requires Admin Session, fail-closed)
 export const regHandlers = createPasskeyRegistrationHandlers({
@@ -229,13 +243,13 @@ export const regHandlers = createPasskeyRegistrationHandlers({
   path: '/api/auth/passkey/register', // Optional: scopes challenge cookie
 });
 
-// Authentication (Emits standard aevum_admin_token session cookie)
+// Authentication (emits the standard substrate_session cookie)
 export const authHandlers = createPasskeyAuthenticationHandlers({
   store: passkeyStore,
   rp,
   secret: process.env.AUTH_SECRET, // Signs challenge cookies with server-side expiration
   sessionIssuer,
-  cookieName: 'aevum_admin_token',
+  cookieName: 'substrate_session',
   path: '/api/auth/passkey/login', // Optional: scopes challenge cookie
 });
 ```

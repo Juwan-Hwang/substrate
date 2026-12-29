@@ -220,7 +220,7 @@ describe('@substrate-platform/auth', () => {
           'X-Forwarded-For': '198.51.100.1, 10.0.0.1',
         },
       });
-      expect(extractClientIp(req)).toBe('203.0.113.195');
+      expect(extractClientIp(req, { trustProxy: true })).toBe('203.0.113.195');
     });
 
     it('prioritizes X-Real-IP over XFF', () => {
@@ -230,7 +230,7 @@ describe('@substrate-platform/auth', () => {
           'X-Forwarded-For': '198.51.100.1',
         },
       });
-      expect(extractClientIp(req)).toBe('198.51.100.42');
+      expect(extractClientIp(req, { trustProxy: true })).toBe('198.51.100.42');
     });
 
     it('respects custom proxy header', () => {
@@ -241,6 +241,17 @@ describe('@substrate-platform/auth', () => {
         },
       });
       expect(extractClientIp(req, { proxyHeader: 'True-Client-IP' })).toBe('192.0.2.1');
+    });
+
+    it('ignores spoofable forwarding headers by default outside known platforms', () => {
+      const req = new Request('http://localhost', {
+        headers: {
+          'CF-Connecting-IP': '203.0.113.195',
+          'X-Real-IP': '198.51.100.42',
+          'X-Forwarded-For': '198.51.100.1',
+        },
+      });
+      expect(extractClientIp(req)).toBe('127.0.0.1');
     });
 
     it('ignores X-Forwarded-For when trustProxy is false', () => {

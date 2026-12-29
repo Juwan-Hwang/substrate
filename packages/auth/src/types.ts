@@ -228,6 +228,11 @@ export interface StaticTokenProviderOptions {
   readonly cookieName?: string;
   /** Session issuer used to verify signed cookie tokens. */
   readonly sessionIssuer?: SessionIssuer;
+  /**
+   * Dedicated session-signing key; must match `LoginHandlerOptions.sessionSecret`.
+   * When omitted, the key is derived from `secret`.
+   */
+  readonly sessionSecret?: string;
   /** Header name for bearer tokens (defaults to 'authorization'). */
   readonly headerName?: string;
 }
@@ -238,8 +243,10 @@ export interface StaticTokenProviderOptions {
 export interface ExtractClientIpOptions {
   /**
    * Whether to trust proxy headers like `X-Forwarded-For`.
-   * Set to `true` when running behind managed reverse proxies / CDNs (Vercel, Cloudflare, Nginx).
-   * Defaults to `true` when Cloudflare or Vercel proxy headers are detected.
+   * Set to `true` only when every request passes through a reverse proxy that overwrites
+   * these headers (Nginx, Caddy, a load balancer). When unset, the platform is auto-detected:
+   * Cloudflare Workers trusts `CF-Connecting-IP`, Vercel trusts `X-Real-IP`/`X-Forwarded-For`,
+   * and anything else trusts no forwarding header (they are client-spoofable).
    */
   readonly trustProxy?: boolean;
   /** Custom proxy header to inspect with highest priority (e.g. 'cf-connecting-ip', 'x-real-ip'). */
@@ -252,6 +259,12 @@ export interface ExtractClientIpOptions {
 export interface LoginHandlerOptions extends ExtractClientIpOptions {
   /** Expected admin secret password. If unset/empty, all login attempts fail (fail-closed). */
   readonly secret?: string;
+  /**
+   * Dedicated high-entropy key for signing session cookies. Recommended in production.
+   * When omitted, a signing key is derived from `secret` with domain separation.
+   * Must match the key used by the identity provider that verifies the sessions.
+   */
+  readonly sessionSecret?: string;
   /** Session issuer instance used to sign session cookies. */
   readonly sessionIssuer?: SessionIssuer;
   /** Cookie name for session (defaults to 'substrate_session'). */
@@ -276,6 +289,10 @@ export interface LogoutHandlerOptions {
   readonly cookieName?: string;
   /** Path for cookie (defaults to '/'). */
   readonly path?: string;
+  /** Whether the cleared cookie carries the Secure flag (defaults to true in production). */
+  readonly secureCookie?: boolean;
+  /** SameSite attribute, matching the login cookie (defaults to 'Lax'). */
+  readonly sameSite?: 'Lax' | 'Strict' | 'None';
 }
 
 /**
