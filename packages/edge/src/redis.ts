@@ -46,12 +46,13 @@ export async function rateLimit(
 
   const pipeline = redis.pipeline();
   pipeline.zremrangebyscore(key, 0, windowStart);
-  pipeline.zadd(key, { score: now, member: now.toString() });
+  // Unique member per request: concurrent requests in the same millisecond must not collapse.
+  pipeline.zadd(key, { score: now, member: `${now}:${crypto.randomUUID()}` });
   pipeline.zcard(key);
   pipeline.expire(key, config.window);
   const results = await pipeline.exec();
 
-  const count = results[2] as number;
+  const count = Number(results[2] ?? 0);
   const success = count <= config.limit;
 
   return {

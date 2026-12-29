@@ -33,7 +33,7 @@ export type Env = {
 
 /** Create a drizzle client via Hyperdrive connection pooling. */
 export async function createDb(hyperdrive: Hyperdrive) {
-  const url = `postgresql://${hyperdrive.user}:${hyperdrive.password}@${hyperdrive.host}:${hyperdrive.port}/${hyperdrive.database}`;
+  const url = `postgresql://${encodeURIComponent(hyperdrive.user)}:${encodeURIComponent(hyperdrive.password)}@${hyperdrive.host}:${hyperdrive.port}/${encodeURIComponent(hyperdrive.database)}`;
   const { drizzle } = await import('drizzle-orm/postgres-js');
   const postgres = (await import('postgres')).default;
   const client = postgres(url, { max: 1 });
@@ -85,5 +85,10 @@ export function createEdgeApp(): Hono<{ Bindings: Env }> {
 
 export { ExperimentDO } from './durable-objects';
 export { createEdgeLogger } from './logger';
-export { cacheGet, cacheSet, createRedis, rateLimit } from './redis';
-export { type TurnstileConfig, verifyTurnstile } from './turnstile';
+export { cacheGet, cacheInvalidate, cacheSet, createRedis, rateLimit } from './redis';
+export {
+  type TurnstileConfig,
+  type TurnstileResult,
+  turnstileMiddleware,
+  verifyTurnstile,
+} from './turnstile';

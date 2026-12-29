@@ -52,6 +52,7 @@ describe('verifyTurnstile', () => {
   it('verifies a token against the Cloudflare siteverify endpoint', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
       json: async () => ({
         success: true,
         'error-codes': [],
@@ -83,6 +84,7 @@ describe('verifyTurnstile', () => {
   it('returns success:false when the siteverify API rejects the token', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
       json: async () => ({ success: false, 'error-codes': ['invalid-input-response'] }),
     } as Response);
     vi.stubGlobal('fetch', mockFetch);
@@ -95,6 +97,7 @@ describe('verifyTurnstile', () => {
   it('omits remoteip from the body when not provided', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
       json: async () => ({ success: true }),
     } as Response);
     vi.stubGlobal('fetch', mockFetch);
@@ -102,6 +105,52 @@ describe('verifyTurnstile', () => {
     await verifyTurnstile('tok', undefined, { secretKey: 'secret' });
     const call = mockFetch.mock.calls[0]?.[1] as { body: URLSearchParams };
     expect(call.body.has('remoteip')).toBe(false);
+  });
+
+  it('fails closed when siteverify is unreachable', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')));
+    const result = await verifyTurnstile('tok', undefined, { secretKey: 'secret' });
+    expect(result.success).toBe(false);
+    expect(result.errorCodes).toEqual(['siteverify-unavailable']);
+  });
+
+  it('fails closed on a non-OK siteverify response', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: false, status: 503, json: async () => ({}) } as Response),
+    );
+    const result = await verifyTurnstile('tok', undefined, { secretKey: 'secret' });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects empty and oversized tokens without calling siteverify', async () => {
+    const mockFetch = vi.fn();
+    vi.stubGlobal('fetch', mockFetch);
+    expect((await verifyTurnstile('', undefined, { secretKey: 'secret' })).success).toBe(false);
+    expect(
+      (await verifyTurnstile('x'.repeat(2049), undefined, { secretKey: 'secret' })).success,
+    ).toBe(false);
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('enforces expectedHostname and expectedAction', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ success: true, hostname: 'evil.test', action: 'login' }),
+      } as Response),
+    );
+    const host = await verifyTurnstile('tok', undefined, {
+      secretKey: 'secret',
+      expectedHostname: 'example.com',
+    });
+    expect(host.errorCodes).toEqual(['hostname-mismatch']);
+    const action = await verifyTurnstile('tok', undefined, {
+      secretKey: 'secret',
+      expectedAction: 'signup',
+    });
+    expect(action.errorCodes).toEqual(['action-mismatch']);
   });
 });
 
