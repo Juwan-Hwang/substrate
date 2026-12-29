@@ -79,5 +79,6 @@
       "dependsOn": ["build-storybook"],
       "outputs": []
     }
-  }
+  },
+  "globalPassThroughEnv": ["CI", "E2E_ALL_BROWSERS", "E2E_REUSE_SERVER", "PLAYWRIGHT_BROWSERS_PATH"]
 }

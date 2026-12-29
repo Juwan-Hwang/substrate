@@ -50,3 +50,9 @@ target/
 
 # WASM build artifacts (keep crates/wasm/pkg for workspace resolution)
 wasm-pack/
+
+# Playwright / Lighthouse output
+test-results/
+playwright-report/
+lighthouse-reports/
+.lighthouseci/

@@ -114,15 +114,24 @@ jobs:
     name: E2E (Playwright)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      - name: Build Northstar
+        run: bun run build --filter=@example/northstar
+        env:
+          NODE_OPTIONS: "--max-old-space-size=4096"
       - run: bunx playwright install --with-deps chromium
       - run: bun run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
 
   storybook:
     name: Storybook
@@ -153,15 +162,14 @@ jobs:
     name: Lighthouse CI
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - name: Build web app
-        run: bun run build
+      - name: Build Northstar
+        run: bun run build --filter=@example/northstar
         env:
           NODE_OPTIONS: "--max-old-space-size=4096"
       - name: Run Lighthouse CI

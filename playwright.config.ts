@@ -1,33 +1,37 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const isCI = !!process.env.CI;
+/** Run every browser project locally, or in CI when explicitly requested. */
+const allBrowsers = !isCI || !!process.env.E2E_ALL_BROWSERS;
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
-  forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
-  reporter: process.env.CI ? 'github' : 'html',
+  forbidOnly: isCI,
+  retries: isCI ? 2 : 0,
+  workers: isCI ? 1 : undefined,
+  reporter: isCI ? 'github' : 'html',
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL: 'http://127.0.0.1:3000',
     trace: 'on-first-retry',
   },
   projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
-    {
-      name: 'webkit',
-      use: { ...devices['Desktop Safari'] },
-    },
-    {
-      name: 'mobile',
-      use: { ...devices['iPhone 15'] },
-    },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    ...(allBrowsers
+      ? [
+          { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+          { name: 'mobile', use: { ...devices['iPhone 15'] } },
+        ]
+      : []),
   ],
   webServer: {
-    command: 'bun run dev',
-    url: 'http://localhost:3000',
-    reuseExistingServer: !process.env.CI,
+    // E2E targets the Northstar consumer fixture. CI runs the production build
+    // (built in a previous step) so security headers and CSP match production.
+    command: isCI
+      ? 'bun run --cwd examples/northstar start'
+      : 'bun run --cwd examples/northstar dev',
+    url: 'http://127.0.0.1:3000',
+    reuseExistingServer: !isCI || !!process.env.E2E_REUSE_SERVER,
+    timeout: 120_000,
   },
 });
