@@ -7,12 +7,12 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     },
     "./features": {
-      "import": "./dist/features.js",
-      "types": "./dist/features.d.ts"
+      "types": "./dist/features.d.ts",
+      "import": "./dist/features.js"
     },
     "./tsconfig": "./tsconfig.json"
   },

@@ -7,21 +7,21 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     },
     "./styles.css": "./src/styles.css",
     "./3d-effect": {
-      "import": "./dist/3d-effect.js",
-      "types": "./dist/3d-effect.d.ts"
+      "types": "./dist/3d-effect.d.ts",
+      "import": "./dist/3d-effect.js"
     },
     "./status-ring": {
-      "import": "./dist/status-ring.js",
-      "types": "./dist/status-ring.d.ts"
+      "types": "./dist/status-ring.d.ts",
+      "import": "./dist/status-ring.js"
     },
     "./paint-worklets": {
-      "import": "./dist/paint-worklets.js",
-      "types": "./dist/paint-worklets.d.ts"
+      "types": "./dist/paint-worklets.d.ts",
+      "import": "./dist/paint-worklets.js"
     }
   },
   "scripts": {

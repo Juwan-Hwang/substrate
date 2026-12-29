@@ -7,16 +7,16 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     },
     "./search": {
-      "import": "./dist/search.js",
-      "types": "./dist/search.d.ts"
+      "types": "./dist/search.d.ts",
+      "import": "./dist/search.js"
     },
     "./syndication": {
-      "import": "./dist/syndication.js",
-      "types": "./dist/syndication.d.ts"
+      "types": "./dist/syndication.d.ts",
+      "import": "./dist/syndication.js"
     }
   },
   "scripts": {

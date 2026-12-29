@@ -3,10 +3,12 @@
 
 [test]
 coverage = false
-preload = ["./setup.ts"]
 
 [install]
 # Use bun.lock (Bun's native lockfile).
 lockfile = true
-# China/Asia mirror — 20 MB/s vs 16 KB/s from official registry.
-registry = "https://registry.npmmirror.com"
+# Registry: the default npm registry is used so CI and contributors worldwide get
+# identical, verifiable resolutions. To use a regional mirror locally, set it in your
+# user-level ~/.bunfig.toml instead of here, e.g.:
+#   [install]
+#   registry = "https://registry.npmmirror.com"

@@ -7,28 +7,28 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     },
     "./trpc": {
-      "import": "./dist/trpc.js",
-      "types": "./dist/trpc.d.ts"
+      "types": "./dist/trpc.d.ts",
+      "import": "./dist/trpc.js"
     },
     "./openapi": {
-      "import": "./dist/openapi.js",
-      "types": "./dist/openapi.d.ts"
+      "types": "./dist/openapi.d.ts",
+      "import": "./dist/openapi.js"
     },
     "./effect": {
-      "import": "./dist/effect.js",
-      "types": "./dist/effect.d.ts"
+      "types": "./dist/effect.d.ts",
+      "import": "./dist/effect.js"
     },
     "./store": {
-      "import": "./dist/store.js",
-      "types": "./dist/store.d.ts"
+      "types": "./dist/store.d.ts",
+      "import": "./dist/store.js"
     },
     "./syndication": {
-      "import": "./dist/syndication.js",
-      "types": "./dist/syndication.d.ts"
+      "types": "./dist/syndication.d.ts",
+      "import": "./dist/syndication.js"
     }
   },
   "scripts": {
