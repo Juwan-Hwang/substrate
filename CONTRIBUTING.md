@@ -168,29 +168,36 @@ instead.
 bun install
 
 # Start dev server
-bun dev
+bun run dev
 
 # Build everything
-bun build
+bun run build
 
-# Run tests
-bun test
+# Run unit tests (Vitest, per package via Turbo)
+# Note: `bun test` would invoke Bun's built-in runner instead of the scripts.
+bun run test
 
 # Lint
-bun lint
+bun run lint
+
+# Everything CI gates on (lint + boundary + typecheck + test)
+bun run check
+
+# Playwright smoke tests against examples/northstar
+bun run test:e2e
 
 # Build WASM
-bun wasm:build
+bun run wasm:build
 ```
 
 ### Rust / WASM
 
 ```bash
 # Build Rust crates
-bun rust:build
+bun run rust:build
 
 # Build WASM for browser
-bun wasm:build
+bun run wasm:build
 
 # Build WASM Component Model (WASI Preview 2)
 bun wasm:component

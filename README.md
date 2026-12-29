@@ -60,16 +60,18 @@ If you're contributing to Substrate itself:
 
 ```bash
 bun install
-bun dev
-bun build
-bun test
-bun lint
+bun run dev
+bun run build
+bun run test        # unit tests (Vitest, per package via Turbo)
+bun run lint
+bun run check       # lint + boundary + typecheck + test — run before pushing
+bun run test:e2e    # Playwright smoke tests against examples/northstar
 
 # Build WASM bindings (requires Rust toolchain)
-bun wasm:build
+bun run wasm:build
 
 # Check platform boundary (CI gate)
-bun boundary:check
+bun run boundary:check
 ```
 
 See [`CONTRIBUTING.md`](./CONTRIBUTING.md) for architectural rules.
