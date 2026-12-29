@@ -9,7 +9,7 @@
     "build": "echo 'graphics ships as TS source — typecheck handles validation'",
     "lint": "biome check src",
     "typecheck": "node --max-old-space-size=4096 ../../node_modules/typescript/bin/tsc --noEmit",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
     "clean": "rm -rf dist .turbo wasm"
   },
   "dependencies": {
@@ -28,6 +28,8 @@
   },
   "files": [
     "src/**",
+    "!src/**/__tests__/**",
+    "!src/**/*.test.ts",
     "README.md",
     "LICENSE"
   ],

@@ -43,28 +43,43 @@ export function createLayoutWorker(): LayoutWorkerManager {
 
   let positionsCb: ((positions: Float32Array) => void) | null = null;
   let errorCb: ((message: string) => void) | null = null;
-  let readyResolve: ((nodeCount: number) => void) | null = null;
+  let pendingInit: { resolve: (n: number) => void; reject: (e: Error) => void } | null = null;
+
+  /** Settle a pending `init()` with a failure so callers never hang. */
+  function failInit(message: string): void {
+    pendingInit?.reject(new Error(message));
+    pendingInit = null;
+  }
 
   worker.addEventListener('message', (e: MessageEvent<WorkerResponse>) => {
     const msg = e.data;
     switch (msg.type) {
       case 'ready':
-        readyResolve?.(msg.nodeCount);
-        readyResolve = null;
+        pendingInit?.resolve(msg.nodeCount);
+        pendingInit = null;
         break;
       case 'positions':
         positionsCb?.(msg.positions);
         break;
       case 'error':
+        failInit(msg.message);
         errorCb?.(msg.message);
         break;
     }
   });
 
+  // Script load / uncaught worker errors (e.g. the WASM module failed to fetch).
+  worker.addEventListener('error', (e: ErrorEvent) => {
+    const message = e.message || 'Layout worker failed';
+    failInit(message);
+    errorCb?.(message);
+  });
+
   return {
     init(graph) {
-      return new Promise<number>((resolve) => {
-        readyResolve = resolve;
+      failInit('Superseded by a newer init() call');
+      return new Promise<number>((resolve, reject) => {
+        pendingInit = { resolve, reject };
         worker.postMessage({ type: 'init', graph });
       });
     },
@@ -102,6 +117,7 @@ export function createLayoutWorker(): LayoutWorkerManager {
     },
 
     terminate() {
+      failInit('Layout worker terminated');
       worker.terminate();
     },
   };
