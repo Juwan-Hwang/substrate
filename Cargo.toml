@@ -7,11 +7,9 @@ version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/Juwan-Hwang/substrate"
-description = "Substrate — open-source platform for building modern personal sites"
 
 [workspace.dependencies]
 substrate-core = { path = "crates/core", version = "0.1.0" }
-substrate-wasm = { path = "crates/wasm", version = "0.1.0" }
 
 # GPU / graphics
 wgpu = "28"

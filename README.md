@@ -169,6 +169,7 @@ substrate/
 │  ├─ graphics-lab/             #   WebGPU / WASM / R3F capability demo
 │  ├─ ai-archive/               #   RAG, hybrid search, chat capability demo
 │  ├─ realtime-room/            #   Durable Objects, presence capability demo
+│  ├─ reference-app/            #   Every capability enabled (reference preset)
 │  └─ northstar/                #   Independent consumer validation (fictional site)
 ├─ packages/                    # Reusable platform modules (13 published packages)
 │  ├─ create-substrate-site/    #   create-substrate-site             — Scaffolding CLI
@@ -182,6 +183,7 @@ substrate/
 │  ├─ db/                       #   @substrate-platform/db            — Database access (Drizzle)
 │  ├─ edge/                     #   @substrate-platform/edge          — Cloudflare Workers (Hono)
 │  ├─ ai/                       #   @substrate-platform/ai            — Vercel AI SDK & RAG
+│  ├─ auth/                     #   @substrate-platform/auth          — Sessions, passkeys, guards
 │  └─ observability/            #   @substrate-platform/observability — OpenTelemetry & telemetry
 ├─ crates/                      # Rust core
 │  ├─ core/                     #   substrate-core          — Graph, SIMD, content
@@ -202,6 +204,7 @@ substrate/
 | `graphics-lab` | Graphics capability demo | ✅ |
 | `ai-archive` | AI capability demo | ✅ |
 | `realtime-room` | Realtime capability demo | ✅ |
+| `reference-app` | Reference preset — every capability enabled | ✅ |
 | `northstar` | **Independent consumer validation** — a completely fictional site that proves a third party can build on Substrate without knowing any platform internals | ✅ |
 
 `northstar` is the **consumer conformance fixture**: when Substrate makes
