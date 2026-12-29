@@ -28,7 +28,7 @@
     "build": "tsc --project tsconfig.build.json && bun run ../../scripts/fix-import-extensions.ts dist",
     "lint": "biome check src",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "bun --filter @substrate-platform/tokens build && storybook build",
     "test-storybook": "test-storybook",

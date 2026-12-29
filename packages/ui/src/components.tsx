@@ -5,13 +5,20 @@
 
 import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ComponentPropsWithoutRef, CSSProperties, ReactNode } from 'react';
 
 export type PrimitiveProps = {
   children?: ReactNode;
   className?: string;
   style?: CSSProperties;
 };
+
+type DivProps = Omit<ComponentPropsWithoutRef<'div'>, 'children' | 'className' | 'style'>;
+
+/** Join class names, skipping empty values (avoids stray whitespace in the DOM). */
+function cx(...parts: Array<string | false | null | undefined>): string {
+  return parts.filter(Boolean).join(' ');
+}
 
 // ── Button (shadcn/ui pattern: cva + Radix Slot) ───────────────────
 
@@ -39,11 +46,12 @@ export const buttonVariants = cva('btn', {
 });
 
 export type ButtonProps = PrimitiveProps &
+  Omit<ComponentPropsWithoutRef<'button'>, 'children' | 'className' | 'style'> &
   VariantProps<typeof buttonVariants> & {
+    /** Render the single child element instead of a `<button>` (Radix Slot). */
     asChild?: boolean;
-    disabled?: boolean;
+    /** Marks the button as busy: sets `aria-busy` and disables interaction. */
     busy?: boolean;
-    onClick?: () => void;
   };
 
 /** Variant names accepted by {@link Button}. */
@@ -57,17 +65,16 @@ export const Button = ({
   asChild = false,
   disabled,
   busy,
-  onClick,
+  type,
   ...props
 }: ButtonProps) => {
   const Comp = asChild ? Slot : 'button';
   return (
     <Comp
-      type={asChild ? undefined : 'button'}
+      type={asChild ? undefined : (type ?? 'button')}
       className={buttonVariants({ variant, size, className })}
-      disabled={disabled}
+      disabled={disabled || busy || undefined}
       aria-busy={busy || undefined}
-      onClick={onClick}
       {...props}
     >
       {children}
@@ -75,37 +82,66 @@ export const Button = ({
   );
 };
 
-export const Box = ({ children, className, style }: PrimitiveProps) => (
-  <div className={className} style={style}>
+export type BoxProps = PrimitiveProps & DivProps;
+
+export const Box = ({ children, className, style, ...props }: BoxProps) => (
+  <div className={className} style={style} {...props}>
     {children}
   </div>
 );
 
-export const Stack = ({ children, className, style }: PrimitiveProps) => (
-  <div className={className} style={{ display: 'flex', flexDirection: 'column', ...style }}>
-    {children}
-  </div>
-);
-
-export const GlassCard = ({ children, className, style }: PrimitiveProps) => (
-  <div className={`substrate-glass-card ${className ?? ''}`} style={style}>
+export const Stack = ({ children, className, style, ...props }: BoxProps) => (
+  <div
+    className={className}
+    style={{ display: 'flex', flexDirection: 'column', ...style }}
+    {...props}
+  >
     {children}
   </div>
 );
 
 /** Props accepted by {@link GlassCard}. */
-export type GlassCardProps = PrimitiveProps;
+export type GlassCardProps = BoxProps;
+
+export const GlassCard = ({ children, className, style, ...props }: GlassCardProps) => (
+  <div className={cx('substrate-glass-card', className)} style={style} {...props}>
+    {children}
+  </div>
+);
 
 export type SwitchProps = {
   checked: boolean;
   onChange: (checked: boolean) => void;
   className?: string;
+  /** Accessible name; required when no visible label is associated. */
+  'aria-label'?: string;
+  disabled?: boolean;
+  name?: string;
+  id?: string;
 };
 
-export const Switch = ({ checked, onChange, className }: SwitchProps) => (
-  <label className={`substrate-ios-switch ${className ?? ''}`}>
-    <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-    <span className="substrate-switch-slider" />
+export const Switch = ({
+  checked,
+  onChange,
+  className,
+  disabled,
+  name,
+  id,
+  'aria-label': ariaLabel,
+}: SwitchProps) => (
+  <label className={cx('substrate-ios-switch', className)}>
+    <input
+      type="checkbox"
+      role="switch"
+      aria-checked={checked}
+      aria-label={ariaLabel}
+      checked={checked}
+      disabled={disabled}
+      name={name}
+      id={id}
+      onChange={(e) => onChange(e.target.checked)}
+    />
+    <span className="substrate-switch-slider" aria-hidden="true" />
   </label>
 );
 
@@ -114,7 +150,5 @@ export type BadgeProps = PrimitiveProps & {
 };
 
 export const Badge = ({ children, className, variant = 'default' }: BadgeProps) => (
-  <span className={`substrate-badge substrate-badge-${variant} ${className ?? ''}`}>
-    {children}
-  </span>
+  <span className={cx('substrate-badge', `substrate-badge-${variant}`, className)}>{children}</span>
 );
