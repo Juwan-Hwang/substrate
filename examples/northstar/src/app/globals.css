@@ -36,7 +36,7 @@
   --bg-elevated: #1a1d2c;
   --text-primary: #e6e4dc;
   --text-secondary: #9b988e;
-  --text-tertiary: #5e5c54;
+  --text-tertiary: #8a877d; /* 5.4:1 on --bg-primary (WCAG AA) */
   --border-primary: #282b3d;
   --accent-primary: #d4a052;
   --accent-glow: rgba(212, 160, 82, 0.15);

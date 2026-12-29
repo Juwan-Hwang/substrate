@@ -20,6 +20,7 @@ initFeatures(aiArchiveFeatures);
 export const metadata: Metadata = createMetadata({
   name: 'AI Archive',
   url: 'https://ai-archive.example',
+  description: 'Hybrid full-text and semantic search with cited RAG answers, built on Substrate.',
 });
 
 export default function RootLayout({ children }: { children: ReactNode }): ReactNode {

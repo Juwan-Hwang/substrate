@@ -49,8 +49,9 @@ const nextConfig: NextConfig = {
             value: [
               "default-src 'self'",
               // Next.js emits inline bootstrap scripts; without per-request nonces,
-              // 'strict-dynamic' would block them and break hydration.
-              `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
+              // 'strict-dynamic' would block them and break hydration. blob: is needed
+              // for CSS Paint Worklets registered by @substrate-platform/ui.
+              `script-src 'self' 'unsafe-inline' blob:${isDev ? " 'unsafe-eval'" : ''}`,
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob: https:",
               "font-src 'self' data:",

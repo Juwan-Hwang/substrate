@@ -2,7 +2,7 @@
   "text": {
     "primary": { "value": "rgba(255, 255, 255, 0.95)", "lightValue": "rgba(24, 24, 28, 0.95)" },
     "secondary": { "value": "rgba(255, 255, 255, 0.6)", "lightValue": "rgba(24, 24, 28, 0.65)" },
-    "tertiary": { "value": "rgba(255, 255, 255, 0.4)", "lightValue": "rgba(24, 24, 28, 0.4)" },
+    "tertiary": { "value": "rgba(255, 255, 255, 0.5)", "lightValue": "rgba(24, 24, 28, 0.6)" },
     "muted": { "value": "#71717a" },
     "danger": { "value": "#ef4444", "lightValue": "#dc2626" },
     "warning": { "value": "#f59e0b", "lightValue": "#d97706" },

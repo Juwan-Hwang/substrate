@@ -18,6 +18,8 @@ initFeatures(realtimeRoomFeatures);
 export const metadata: Metadata = createMetadata({
   name: 'Realtime Room',
   url: 'https://realtime-room.example.com',
+  description:
+    'Realtime presence and collaboration on Cloudflare Durable Objects, built on Substrate.',
 });
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -42,6 +42,7 @@ initFeatures(minimalSiteFeatures);
 export const metadata: Metadata = createMetadata({
   name: 'Northstar',
   url: 'https://northstar.example.com',
+  description: 'Field reports from the edge of human reach.',
 });
 
 export default function RootLayout({ children }: { children: ReactNode }) {

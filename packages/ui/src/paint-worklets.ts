@@ -107,8 +107,9 @@ let registrationPromise: Promise<void> | null = null;
  * ```
  */
 export async function registerPaintWorklets(): Promise<void> {
+  // Check before touching the global: `CSS` is undefined during SSR and in workers.
+  if (typeof CSS === 'undefined' || !('paintWorklet' in CSS)) return;
   const css = CSS as CSSWithPaintWorklet;
-  if (typeof CSS === 'undefined' || !('paintWorklet' in css)) return;
 
   if (registrationPromise) {
     return registrationPromise;

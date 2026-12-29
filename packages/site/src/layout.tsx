@@ -111,17 +111,34 @@ export function SubstrateFooter({ enabled = true }: { enabled?: boolean } = {}) 
   if (!enabled) return null;
 
   return (
-    <footer className="mx-auto max-w-5xl px-6 pb-4 pt-4 text-center">
+    // Inline styles on purpose: Tailwind in the consuming app does not scan this
+    // package, so utility classes here would silently not exist. Colours meet
+    // WCAG AA contrast and the link is underlined (not distinguished by colour alone).
+    <footer
+      style={{
+        maxWidth: '64rem',
+        margin: '0 auto',
+        padding: '1rem 1.5rem',
+        textAlign: 'center',
+      }}
+    >
       <p
-        className="text-[0.6875rem]"
-        style={{ color: 'var(--substrate-text-tertiary)', opacity: 0.35 }}
+        style={{
+          margin: 0,
+          fontSize: '0.75rem',
+          color: 'var(--substrate-text-secondary, #9b988e)',
+        }}
       >
         Powered by{' '}
         <a
           href={SUBSTRATE_REPOSITORY}
           target="_blank"
           rel="noopener noreferrer"
-          className="underline transition-opacity hover:opacity-80"
+          style={{
+            color: 'inherit',
+            textDecoration: 'underline',
+            textUnderlineOffset: '2px',
+          }}
         >
           Substrate
         </a>

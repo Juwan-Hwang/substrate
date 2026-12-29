@@ -9,7 +9,7 @@
   --bg-tertiary: #1a1a1f;
   --text-primary: #e8e8ea;
   --text-secondary: #999;
-  --text-tertiary: #666;
+  --text-tertiary: #8a8a8a; /* >= 4.5:1 on --bg-primary (WCAG AA) */
   --border-primary: #2a2a30;
   --accent: #7c8ba0;
   --accent-dim: rgba(124, 139, 160, 0.3);

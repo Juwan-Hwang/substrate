@@ -21,6 +21,7 @@ initFeatures(minimalSiteFeatures);
 export const metadata: Metadata = createMetadata({
   name: 'Minimal Site',
   url: 'https://minimal.example.com',
+  description: 'A minimal static content site built on the Substrate platform.',
 });
 
 export default function RootLayout({ children }: { children: ReactNode }) {

@@ -18,6 +18,7 @@ initFeatures(graphicsLabFeatures);
 export const metadata: Metadata = createMetadata({
   name: 'Graphics Lab',
   url: 'https://graphics-lab.example.com',
+  description: 'WebGPU and WASM graphics experiments with graceful fallbacks, built on Substrate.',
 });
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

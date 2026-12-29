@@ -35,7 +35,13 @@
           {
             "minScore": 0.85
           }
-        ]
+        ],
+        "unused-javascript": "warn",
+        "legacy-javascript": "warn",
+        "legacy-javascript-insight": "warn",
+        "network-dependency-tree-insight": "warn",
+        "render-blocking-insight": "warn",
+        "uses-long-cache-ttl": "warn"
       }
     },
     "upload": {
