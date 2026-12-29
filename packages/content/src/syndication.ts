@@ -10,23 +10,29 @@
 import type { FeedChannel } from '@substrate-platform/contracts';
 import { FeedChannelSchema } from '@substrate-platform/contracts';
 
+/** Whether a UTF-16 code unit / code point is allowed by the XML 1.0 `Char` production. */
+function isXmlChar(code: number): boolean {
+  return (
+    code === 0x09 ||
+    code === 0x0a ||
+    code === 0x0d ||
+    (code >= 0x20 && code <= 0xd7ff) ||
+    (code >= 0xe000 && code <= 0xfffd) ||
+    (code >= 0x10000 && code <= 0x10ffff)
+  );
+}
+
 /**
- * Strips XML 1.0 disallowed control characters (0x00-0x08, 0x0B, 0x0C, 0x0E-0x1F).
- * Preserves tab (0x09), newline (0x0A), and carriage return (0x0D).
+ * Strips characters that are not allowed in XML 1.0 documents: C0 controls other
+ * than tab/LF/CR, unpaired UTF-16 surrogates, and the non-characters U+FFFE/U+FFFF.
+ * Valid surrogate pairs (emoji, CJK extensions) are preserved.
  */
 export function stripXmlControlChars(str: string): string {
   let res = '';
-  for (let i = 0; i < str.length; i++) {
-    const code = str.charCodeAt(i);
-    if (
-      (code >= 0x00 && code <= 0x08) ||
-      code === 0x0b ||
-      code === 0x0c ||
-      (code >= 0x0e && code <= 0x1f)
-    ) {
-      continue;
-    }
-    res += str[i];
+  // `for...of` iterates by code point; lone surrogates come through as single units.
+  for (const ch of str) {
+    const code = ch.codePointAt(0) ?? 0;
+    if (isXmlChar(code)) res += ch;
   }
   return res;
 }
