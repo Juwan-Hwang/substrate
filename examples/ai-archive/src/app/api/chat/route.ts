@@ -25,13 +25,50 @@ type ChatRequest = {
 
 const MODEL = 'gpt-4o-mini';
 
-export async function POST(req: Request): Promise<Response> {
-  const body = (await req.json().catch(() => null)) as ChatRequest | null;
-  const messages = body?.messages ?? [];
-  const context = body?.context ?? [];
+/** Abuse limits: the endpoint is public, and every call spends model tokens. */
+const MAX_MESSAGES = 50;
+const MAX_QUESTION_CHARS = 4000;
+const MAX_CONTEXT_ITEMS = 10;
+const MAX_CONTEXT_FIELD_CHARS = 2000;
 
-  const lastUser = [...messages].reverse().find((m) => m.role === 'user');
-  const question = lastUser?.content ?? '';
+function truncate(value: unknown, max: number): string {
+  return typeof value === 'string' ? value.slice(0, max) : '';
+}
+
+/** Keep only well-formed context items, trimmed to bounded sizes. */
+function sanitizeContext(raw: unknown): SearchResult[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, MAX_CONTEXT_ITEMS).flatMap((item): SearchResult[] => {
+    if (typeof item !== 'object' || item === null) return [];
+    const r = item as Partial<SearchResult>;
+    if (typeof r.title !== 'string' || typeof r.slug !== 'string') return [];
+    return [
+      {
+        id: truncate(r.id, 200),
+        slug: truncate(r.slug, 200),
+        title: truncate(r.title, 300),
+        excerpt: truncate(r.excerpt, MAX_CONTEXT_FIELD_CHARS),
+        score: typeof r.score === 'number' && Number.isFinite(r.score) ? r.score : 0,
+        source: r.source === 'postgres' ? 'postgres' : 'orama',
+        citation: { type: 'article', ref: truncate(r.citation?.ref, 300) },
+      },
+    ];
+  });
+}
+
+export async function POST(req: Request): Promise<Response> {
+  const body = (await req.json().catch(() => null)) as Partial<ChatRequest> | null;
+  const messages = Array.isArray(body?.messages) ? body.messages.slice(-MAX_MESSAGES) : [];
+  const context = sanitizeContext(body?.context);
+
+  const lastUser = [...messages]
+    .reverse()
+    .find((m) => m && m.role === 'user' && typeof m.content === 'string');
+  const question = truncate(lastUser?.content, MAX_QUESTION_CHARS).trim();
+
+  if (!question) {
+    return NextResponse.json({ error: 'A user message is required' }, { status: 400 });
+  }
 
   const system = buildRagPrompt(question, context);
 
@@ -40,7 +77,13 @@ export async function POST(req: Request): Promise<Response> {
   if (hasAI() && key) {
     try {
       const openai = createOpenAI({ apiKey: key });
-      const result = streamText({ model: openai(MODEL), system, prompt: question });
+      const result = streamText({
+        model: openai(MODEL),
+        system,
+        prompt: question,
+        maxTokens: 1024,
+        abortSignal: req.signal,
+      });
       return result.toTextStreamResponse();
     } catch {
       return NextResponse.json({ error: 'Failed to generate chat response' }, { status: 500 });

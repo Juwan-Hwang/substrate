@@ -24,3 +24,10 @@ export const databaseUrl = (): string | undefined => process.env.DATABASE_URL;
 
 /** The OpenAI API key, or `undefined` when absent. */
 export const openaiApiKey = (): string | undefined => process.env.OPENAI_API_KEY;
+
+/**
+ * Bearer token required to write through `/api/ingest` when a database is
+ * configured. Persisting content (and paying for embeddings) must never be
+ * an anonymous operation.
+ */
+export const ingestToken = (): string | undefined => process.env.INGEST_TOKEN || undefined;

@@ -16,8 +16,10 @@ const ACCENT = '#d4a052';
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const title = searchParams.get('title') ?? SITE_NAME;
-  const subtitle = searchParams.get('subtitle') ?? 'Field reports from the edge of human reach';
+  const title = (searchParams.get('title') ?? SITE_NAME).slice(0, 120);
+  const subtitle = (
+    searchParams.get('subtitle') ?? 'Field reports from the edge of human reach'
+  ).slice(0, 200);
 
   try {
     return new ImageResponse(

@@ -11,14 +11,16 @@
  *    ingestion flow is always explorable.
  */
 
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { createOpenAI } from '@ai-sdk/openai';
 import { embed } from 'ai';
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { drizzleDb, rawQuery } from '@/lib/db';
-import { hasAI, hasDatabase, openaiApiKey } from '@/lib/env';
+import { hasAI, hasDatabase, ingestToken, openaiApiKey } from '@/lib/env';
 import { createArchiveLogger } from '@/lib/logger';
 import { articles } from '@/lib/schema';
-import type { IngestPayload, IngestResponse } from '@/lib/types';
+import type { IngestResponse } from '@/lib/types';
 
 const logger = createArchiveLogger('ingest');
 
@@ -32,20 +34,70 @@ function slugify(s: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-export async function POST(req: Request): Promise<Response> {
-  const body = (await req.json().catch(() => null)) as Partial<IngestPayload> | null;
-  const title = (body?.title ?? '').trim();
-  const bodyText = (body?.body ?? '').trim();
+/** Hard ceiling on the request body, checked before parsing. */
+const MAX_BODY_BYTES = 256 * 1024;
 
-  if (!title || !bodyText) {
-    return NextResponse.json<IngestResponse>(
-      { status: 'error', message: 'title and body are required' },
-      { status: 400 },
+const IngestSchema = z.object({
+  title: z.string().trim().min(1).max(300),
+  slug: z
+    .string()
+    .trim()
+    .max(200)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'slug must be lowercase kebab-case')
+    .optional()
+    .or(z.literal('')),
+  body: z.string().trim().min(1).max(200_000),
+  excerpt: z.string().trim().max(1000).optional(),
+  tags: z.array(z.string().trim().min(1).max(50)).max(20).default([]),
+});
+
+function digest(value: string): Buffer {
+  return createHash('sha256').update(value).digest();
+}
+
+/** Constant-time bearer-token check. */
+function isAuthorized(req: Request, expected: string): boolean {
+  const header = req.headers.get('authorization') ?? '';
+  const token = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
+  return token.length > 0 && timingSafeEqual(digest(token), digest(expected));
+}
+
+function error(message: string, status: number): Response {
+  return NextResponse.json<IngestResponse>({ status: 'error', message }, { status });
+}
+
+export async function POST(req: Request): Promise<Response> {
+  const declaredLength = Number(req.headers.get('content-length') ?? '0');
+  if (declaredLength > MAX_BODY_BYTES) {
+    return error('Payload too large', 413);
+  }
+
+  const raw = await req.text().catch(() => '');
+  if (raw.length > MAX_BODY_BYTES) {
+    return error('Payload too large', 413);
+  }
+
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return error('Request body must be valid JSON', 400);
+  }
+
+  const parsed = IngestSchema.safeParse(json);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return error(
+      issue ? `${issue.path.join('.') || 'body'}: ${issue.message}` : 'Invalid payload',
+      400,
     );
   }
 
-  const slug = (body?.slug ?? '').trim() || slugify(title);
-  const tags = body?.tags ?? [];
+  const { title, body: bodyText, tags } = parsed.data;
+  const slug = parsed.data.slug || slugify(title);
+  if (!slug) {
+    return error('Could not derive a slug from the title; provide one explicitly', 400);
+  }
 
   // Demo mode — no database configured.
   if (!hasDatabase()) {
@@ -54,6 +106,19 @@ export async function POST(req: Request): Promise<Response> {
       id: crypto.randomUUID(),
       message: 'Demo mode (no DATABASE_URL): ingestion simulated. Set DATABASE_URL to persist.',
     });
+  }
+
+  // Persisting content is privileged: require a configured bearer token.
+  const expectedToken = ingestToken();
+  if (!expectedToken) {
+    logger.error('INGEST_TOKEN is not set; refusing to persist content');
+    return error('Ingestion is disabled: INGEST_TOKEN is not configured on the server.', 503);
+  }
+  if (!isAuthorized(req, expectedToken)) {
+    return NextResponse.json<IngestResponse>(
+      { status: 'error', message: 'Unauthorized' },
+      { status: 401, headers: { 'WWW-Authenticate': 'Bearer' } },
+    );
   }
 
   try {
@@ -68,8 +133,7 @@ export async function POST(req: Request): Promise<Response> {
       tags,
       status: 'draft',
     };
-    const excerpt = (body?.excerpt ?? '').trim();
-    if (excerpt) values.excerpt = excerpt;
+    if (parsed.data.excerpt) values.excerpt = parsed.data.excerpt;
 
     const [inserted] = await db.insert(articles).values(values).returning({ id: articles.id });
     const id = inserted?.id;

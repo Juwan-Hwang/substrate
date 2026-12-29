@@ -10,8 +10,8 @@ import { NextResponse } from 'next/server';
 
 export async function GET(req: Request): Promise<Response> {
   const { searchParams } = new URL(req.url);
-  const title = searchParams.get('title') ?? 'AI Archive';
-  const subtitle = searchParams.get('subtitle') ?? 'Hybrid search + RAG';
+  const title = (searchParams.get('title') ?? 'AI Archive').slice(0, 120);
+  const subtitle = (searchParams.get('subtitle') ?? 'Hybrid search + RAG').slice(0, 200);
   const accent = '#6366f1';
 
   try {

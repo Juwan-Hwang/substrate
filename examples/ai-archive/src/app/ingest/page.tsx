@@ -18,9 +18,10 @@ type Form = {
   body: string;
   tags: string;
   excerpt: string;
+  token: string;
 };
 
-const empty: Form = { title: '', slug: '', body: '', tags: '', excerpt: '' };
+const empty: Form = { title: '', slug: '', body: '', tags: '', excerpt: '', token: '' };
 
 const statusStyles: Record<IngestStatus, string> = {
   success: 'badge-accent',
@@ -60,7 +61,10 @@ export default function IngestPage() {
     try {
       const res = await fetch('/api/ingest', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(form.token.trim() ? { Authorization: `Bearer ${form.token.trim()}` } : {}),
+        },
         body: JSON.stringify({
           title: form.title.trim(),
           slug: slug.trim(),
@@ -76,7 +80,7 @@ export default function IngestPage() {
       setStatus(data.status);
       setMessage(data.message);
       if (data.status === 'success' || data.status === 'demo') {
-        setForm(empty);
+        setForm((prev) => ({ ...empty, token: prev.token }));
         setSlugTouched(false);
       }
     } catch (err) {
@@ -126,6 +130,17 @@ export default function IngestPage() {
             value={form.excerpt}
             onChange={(e) => update('excerpt', e.target.value)}
             placeholder="A short summary used in search results and citations."
+          />
+        </Field>
+
+        <Field label="Ingest token" hint="required when a database is configured">
+          <input
+            className="input mono"
+            type="password"
+            autoComplete="off"
+            value={form.token}
+            onChange={(e) => update('token', e.target.value)}
+            placeholder="INGEST_TOKEN"
           />
         </Field>
 

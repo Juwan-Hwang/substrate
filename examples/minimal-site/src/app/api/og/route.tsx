@@ -18,8 +18,11 @@ const ACCENT = '#7C8BA0';
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const title = searchParams.get('title') ?? SITE_NAME;
-  const subtitle = searchParams.get('subtitle') ?? 'A static content site on substrate';
+  const title = (searchParams.get('title') ?? SITE_NAME).slice(0, 120);
+  const subtitle = (searchParams.get('subtitle') ?? 'A static content site on substrate').slice(
+    0,
+    200,
+  );
 
   try {
     return new ImageResponse(
