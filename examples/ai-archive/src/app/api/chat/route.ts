@@ -81,7 +81,7 @@ export async function POST(req: Request): Promise<Response> {
         model: openai(MODEL),
         system,
         prompt: question,
-        maxTokens: 1024,
+        maxOutputTokens: 1024,
         abortSignal: req.signal,
       });
       return result.toTextStreamResponse();
