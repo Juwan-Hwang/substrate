@@ -30,7 +30,12 @@ export const err = <E>(error: E): Result<never, E> => ({ ok: false, error });
 
 export interface SiteIdentity {
   name: string;
+  /** Canonical absolute origin of the site, e.g. `https://example.com`. */
   url: string;
+  /** Default meta description, also used for Open Graph and Twitter cards. */
+  description?: string;
+  /** BCP 47 locale for Open Graph, e.g. `en_US`. */
+  locale?: string;
 }
 
 // ── Identity & Administrative Contracts ─────────────────────────────

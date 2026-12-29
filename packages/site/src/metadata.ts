@@ -20,15 +20,37 @@ import type { SiteIdentity } from '@substrate-platform/contracts';
 import type { Metadata } from 'next';
 
 export function createMetadata(identity: SiteIdentity): Metadata {
+  let metadataBase: URL;
+  try {
+    metadataBase = new URL(identity.url);
+  } catch {
+    throw new Error(
+      `createMetadata: identity.url must be an absolute URL (received "${identity.url}").`,
+    );
+  }
+
+  const description = identity.description;
+
   return {
     title: {
       default: identity.name,
       template: `%s — ${identity.name}`,
     },
-    metadataBase: new URL(identity.url),
+    ...(description ? { description } : {}),
+    applicationName: identity.name,
+    metadataBase,
     openGraph: {
       title: identity.name,
+      siteName: identity.name,
+      url: metadataBase.href,
       type: 'website',
+      ...(description ? { description } : {}),
+      ...(identity.locale ? { locale: identity.locale } : {}),
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: identity.name,
+      ...(description ? { description } : {}),
     },
   };
 }
