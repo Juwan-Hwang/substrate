@@ -30,12 +30,11 @@
     "@mdx-js/react": "^3.1.0",
     "@orama/orama": "^3.1.0",
     "@substrate-platform/contracts": "workspace:*",
-    "fumadocs-core": "^15.0.0",
-    "fumadocs-ui": "^15.0.0"
+    "fumadocs-core": "^17.0.8",
+    "fumadocs-ui": "^17.0.8"
   },
   "devDependencies": {
-    "@types/mdx": "^2.0.0",
-    "fumadocs-mdx": "^11.0.0"
+    "@types/mdx": "^2.0.0"
   },
   "files": [
     "dist/**",

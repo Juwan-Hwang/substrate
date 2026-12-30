@@ -8,13 +8,13 @@
  * This module exports helper functions for rendering MDX content
  * with Fumadocs components.
  */
-import { getTableOfContents } from 'fumadocs-core/server';
+import { getTableOfContents } from 'fumadocs-core/content/toc';
 import { Accordion } from 'fumadocs-ui/components/accordion';
 import { Callout } from 'fumadocs-ui/components/callout';
 import { Card, Cards } from 'fumadocs-ui/components/card';
 import { Step, Steps } from 'fumadocs-ui/components/steps';
 import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
-import { DocsBody, DocsDescription, DocsPage, DocsTitle } from 'fumadocs-ui/page';
+import { DocsBody, DocsDescription, DocsPage, DocsTitle } from 'fumadocs-ui/layouts/docs/page';
 import type { MDXComponents } from 'mdx/types';
 
 /**
