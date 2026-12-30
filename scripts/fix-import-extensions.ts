@@ -3,15 +3,16 @@
 // tsc with moduleResolution: Bundler preserves extensionless relative
 // imports (from './foo'). Node.js ESM requires explicit .js extensions.
 //
-// This script scans dist/** and rewrites relative import/export
-// specifiers to include .js. It does NOT touch bare imports (package names).
+// This script scans dist/** (.js and .d.ts) and rewrites relative import/export
+// specifiers to include .js (or /index.js for directories). It does NOT touch
+// bare imports (package names).
 //
 // Zero dependencies — Node builtins only.
 //
 // Usage:
 //   bun run scripts/fix-import-extensions.ts <dist-dir>
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { argv } from 'node:process';
 
 // Match relative import/export specifiers without a file extension.
@@ -34,8 +35,14 @@ function fixFile(filePath: string): number {
       if (HAS_EXTENSION.test(spec)) return match;
       // Skip CSS imports (they'll be handled by the bundler).
       if (spec.endsWith('.css')) return match;
-      // Add .js extension.
       changes++;
+      // Directory import (e.g. './tsl') → './tsl/index.js'.
+      const target = join(dirname(filePath), spec);
+      if (!existsSync(`${target}.js`) && existsSync(join(target, 'index.js'))) {
+        return `${prefix}${spec}/index.js${quote}`;
+      }
+      // Add .js extension. This also applies to .d.ts files: TypeScript maps
+      // './foo.js' to './foo.d.ts', and node16/nodenext resolution requires it.
       return `${prefix}${spec}.js${quote}`;
     },
   );
@@ -53,7 +60,7 @@ function walk(dir: string): string[] {
     const stat = statSync(full);
     if (stat.isDirectory()) {
       results.push(...walk(full));
-    } else if (full.endsWith('.js') || full.endsWith('.mjs')) {
+    } else if (/\.(m?js|d\.m?ts)$/.test(full)) {
       results.push(full);
     }
   }
