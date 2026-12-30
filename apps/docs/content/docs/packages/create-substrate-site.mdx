@@ -57,3 +57,21 @@ resolveSubstrateVersion('canary', '0.2.0'); // '^0.2.0'
 Also exported: the lookup tables `PRESET_TO_MANIFEST`, `PRESET_DESCRIPTIONS`
 and `CONTENT_MODEL_DESCRIPTIONS`, and helpers such as `slugify` and
 `titleCase`.
+
+## Adding features later: `substrate add`
+
+The package also ships a `substrate` binary for growing an existing site.
+Recipes are idempotent: existing files are never overwritten without
+`--force`, and new `@substrate-platform/*` dependencies reuse the version
+spec your site already uses (`workspace:*` in the monorepo, `^x.y.z` outside).
+
+```bash
+bunx substrate add health   # /api/health (application/health+json)
+bunx substrate add vitals   # Web Vitals reporter + /api/vitals → OTel
+bunx substrate add i18n     # src/lib/i18n.ts with typed ICU messages
+bunx substrate add seo      # sitemap.ts + robots.ts
+bunx substrate add vitals --dry-run --cwd apps/web
+```
+
+Programmatic use: `addFeature({ feature, cwd, force, dryRun })` from
+`create-substrate-site`.

@@ -21,6 +21,15 @@
  */
 
 export {
+  type AddOptions,
+  type AddResult,
+  addFeature,
+  type Feature,
+  inferPlatformSpec,
+  RECIPES,
+  type Recipe,
+} from './add';
+export {
   CONTENT_MODEL_DESCRIPTIONS,
   PLATFORM_PACKAGE_NAMES,
   PRESET_DESCRIPTIONS,

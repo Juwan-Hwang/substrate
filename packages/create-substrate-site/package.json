@@ -3,7 +3,7 @@
   "version": "0.1.1",
   "license": "Apache-2.0",
   "type": "module",
-  "description": "Scaffolding CLI for Substrate — create a new site from the northstar consumer template.",
+  "description": "Scaffolding CLI for Substrate \u2014 create a new site from the northstar consumer template.",
   "keywords": [
     "substrate",
     "scaffold",
@@ -23,7 +23,8 @@
     "url": "https://github.com/Juwan-Hwang/substrate/issues"
   },
   "bin": {
-    "create-substrate-site": "dist/cli.js"
+    "create-substrate-site": "dist/cli.js",
+    "substrate": "dist/cli.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

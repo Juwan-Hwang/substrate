@@ -34,6 +34,7 @@ import { GeistMono } from 'geist/font/mono';
 import { GeistSans } from 'geist/font/sans';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { WebVitals } from '@/components/web-vitals';
 import { SITE_URL } from '@/lib/site';
 import './globals.css';
 
@@ -49,6 +50,7 @@ export const metadata: Metadata = createMetadata({
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <SubstrateLayout fontClass={`${GeistSans.variable} ${GeistMono.variable}`}>
+      <WebVitals />
       {children}
     </SubstrateLayout>
   );

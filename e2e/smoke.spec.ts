@@ -51,3 +51,15 @@ test('health endpoint reports pass as application/health+json', async ({ request
   expect(res.headers()['cache-control']).toContain('no-store');
   expect(await res.json()).toMatchObject({ status: 'pass', serviceId: 'northstar' });
 });
+
+test('vitals endpoint accepts beacons and rejects garbage', async ({ request }) => {
+  const ok = await request.post('/api/vitals', {
+    data: [{ name: 'LCP', value: 900, id: 'v1', rating: 'good', route: '/' }],
+  });
+  expect(ok.status()).toBe(204);
+  const bad = await request.post('/api/vitals', {
+    data: '{',
+    headers: { 'content-type': 'application/json' },
+  });
+  expect(bad.status()).toBe(400);
+});

@@ -22,6 +22,10 @@
  *   --standalone               Generate with npm deps instead of workspace:*
  *   --help, -h                 Show help
  *
+ * Subcommand:
+ *   add <feature>               Add health | vitals | i18n | seo to an existing site
+ *                               (also available as the \`substrate\` binary)
+ *
  * ## Modes
  *
  * - Inside the monorepo (detected by walking up from this script):
@@ -36,7 +40,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { argv, cwd, exit } from 'node:process';
-
+import { addFeature, type Feature, RECIPES } from './add';
 import {
   CONTENT_MODEL_DESCRIPTIONS,
   PRESET_DESCRIPTIONS,
@@ -132,6 +136,7 @@ Usage:
   create-substrate-site <name> [options]
   bun create-substrate-site <name> [options]
   npx create-substrate-site <name> [options]
+  create-substrate-site add <feature>   (see: create-substrate-site add --help)
 
 Options:
   --preset <name>           Feature preset (see below). Default: minimal
@@ -165,7 +170,55 @@ Examples:
 
 // ── Main ───────────────────────────────────────────────────────────
 
+function printAddHelp(): void {
+  const features = Object.entries(RECIPES)
+    .map(([key, r]) => `  ${key.padEnd(10)} ${r.description}`)
+    .join('\n');
+  console.log(`
+substrate add — add a platform capability to an existing site
+
+Usage:
+  substrate add <feature> [--cwd <dir>] [--force] [--dry-run]
+  create-substrate-site add <feature> [...]
+
+Features:
+${features}
+`);
+}
+
+function runAdd(args: string[]): void {
+  const feature = args.find((a) => !a.startsWith('-')) as Feature | undefined;
+  if (!feature || args.includes('--help') || args.includes('-h')) {
+    printAddHelp();
+    exit(feature ? 0 : 1);
+  }
+  const cwdIndex = args.indexOf('--cwd');
+  const dir =
+    cwdIndex > -1 && args[cwdIndex + 1] ? join(cwd(), args[cwdIndex + 1] as string) : cwd();
+  try {
+    const dryRun = args.includes('--dry-run');
+    const result = addFeature({ feature, cwd: dir, force: args.includes('--force'), dryRun });
+    const tag = dryRun ? ' (dry run)' : '';
+    for (const f of result.written) console.log(`  \x1b[32m+\x1b[0m ${f}${tag}`);
+    for (const f of result.skipped) console.log(`  \x1b[33m=\x1b[0m ${f} (exists, use --force)`);
+    for (const [name, spec] of Object.entries(result.dependencies)) {
+      console.log(`  \x1b[32m+\x1b[0m dependency ${name}@${spec}${tag}`);
+    }
+    if (Object.keys(result.dependencies).length)
+      console.log('\n  Run `bun install` to link new dependencies.');
+    for (const step of result.next) console.log(`  → ${step}`);
+  } catch (error) {
+    console.error(`Error: ${(error as Error).message}`);
+    exit(1);
+  }
+}
+
 async function main(): Promise<void> {
+  if (argv[2] === 'add') {
+    runAdd(argv.slice(3));
+    return;
+  }
+
   const scriptDir = getScriptDir(import.meta.url);
   const monorepoRoot = findMonorepoRoot(scriptDir);
 
