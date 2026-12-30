@@ -16,16 +16,15 @@
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {
-    "@substrate-platform/contracts": "workspace:*",
+    "@libsql/client": "^0.14.0",
     "drizzle-orm": "^0.45.2",
+    "drizzle-zod": "^0.8.3",
     "postgres": "^3.4.5",
-    "drizzle-zod": "^0.6.0",
-    "zod": "^3.24.0",
-    "@libsql/client": "^0.14.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "drizzle-kit": "^0.30.0",
-    "@types/pg": "^8.11.10"
+    "@types/pg": "^8.11.10",
+    "drizzle-kit": "^0.30.0"
   },
   "files": [
     "dist/**",

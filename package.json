@@ -7,7 +7,7 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "lint": "biome check . && oxlint .",
+    "lint": "biome check . && oxlint . && sherif && knip --no-progress",
     "lint:fix": "biome check --write . && oxlint --fix .",
     "test": "turbo run test",
     "test:fast": "bun test",
@@ -27,7 +27,12 @@
     "changeset": "changeset",
     "changeset:version": "changeset version && bun install",
     "changeset:publish": "changeset publish",
-    "check": "bun run lint && bun run boundary:check && bun run typecheck && bun run test"
+    "check": "bun run lint && bun run boundary:check && bun run typecheck && bun run test",
+    "lint:packages": "bun run scripts/lint-packages.ts",
+    "lint:repo": "sherif",
+    "prepare": "lefthook install || true",
+    "knip": "knip",
+    "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.0.0",
@@ -36,8 +41,12 @@
     "@playwright/test": "^1.54.0",
     "@types/node": "^22.0.0",
     "@typescript/typescript6": "^6.0.2",
+    "@vitest/coverage-v8": "^3.2.0",
     "http-server": "^14.1.1",
+    "knip": "^6.59.0",
+    "lefthook": "^2.3.3",
     "oxlint": "^1.2.0",
+    "sherif": "^1.13.0",
     "turbo": "^2.5.0",
     "typescript": "^7.0.2",
     "vitest": "^3.2.0",
@@ -46,11 +55,18 @@
   },
   "engines": {
     "node": ">=22.0.0",
-    "bun": ">=1.4.0"
+    "bun": ">=1.5.0"
   },
   "workspaces": [
     "packages/*",
     "examples/*",
     "crates/wasm/pkg"
-  ]
+  ],
+  "overrides": {
+    "postcss": "^8.5.35",
+    "sharp": "^0.35.6",
+    "adm-zip": "^0.7.2",
+    "ws": "^8.23.4",
+    "tar": "^7.5.24"
+  }
 }

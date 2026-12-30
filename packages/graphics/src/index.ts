@@ -32,3 +32,8 @@ export { createWebGPURenderer, WebGPUCanvas } from './renderer';
 
 export type { GraphScene3DProps } from './graph-scene-3d';
 export { GraphScene3D } from './graph-scene-3d';
+
+// ── Shaders ─────────────────────────────────────────────────────────
+
+export { edgeGlow, noiseDisplacement } from './tsl/shaders';
+export { GRAPH_LAYOUT_WGSL } from './wgsl/graph-layout.wgsl';

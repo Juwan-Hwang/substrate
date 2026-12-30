@@ -15,7 +15,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "style-dictionary": "^4.3.0"
+    "style-dictionary": "^5.8.1"
   },
   "repository": {
     "type": "git",

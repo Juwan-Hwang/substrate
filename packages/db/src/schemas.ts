@@ -20,30 +20,30 @@ import { casObjects, entities, entityIndexes, snapshots } from './tables';
 
 // ── Insert schemas (for creating new records) ───────────────────────
 
-export const insertEntitySchema: z.ZodType = createInsertSchema(entities).omit({
+export const insertEntitySchema = createInsertSchema(entities).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
 });
 
-export const insertSnapshotSchema: z.ZodType = createInsertSchema(snapshots).omit({
+export const insertSnapshotSchema = createInsertSchema(snapshots).omit({
   id: true,
   createdAt: true,
 });
 
-export const insertCasObjectSchema: z.ZodType = createInsertSchema(casObjects);
+export const insertCasObjectSchema = createInsertSchema(casObjects);
 
-export const insertEntityIndexSchema: z.ZodType = createInsertSchema(entityIndexes);
+export const insertEntityIndexSchema = createInsertSchema(entityIndexes);
 
 // ── Select schemas (for API responses) ──────────────────────────────
 
-export const selectEntitySchema: z.ZodType = createSelectSchema(entities);
+export const selectEntitySchema = createSelectSchema(entities);
 
-export const selectSnapshotSchema: z.ZodType = createSelectSchema(snapshots);
+export const selectSnapshotSchema = createSelectSchema(snapshots);
 
-export const selectCasObjectSchema: z.ZodType = createSelectSchema(casObjects);
+export const selectCasObjectSchema = createSelectSchema(casObjects);
 
-export const selectEntityIndexSchema: z.ZodType = createSelectSchema(entityIndexes);
+export const selectEntityIndexSchema = createSelectSchema(entityIndexes);
 
 // ── Update schemas (for partial updates) ────────────────────────────
 

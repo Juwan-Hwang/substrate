@@ -56,19 +56,18 @@
     "clean": "rm -rf dist .turbo"
   },
   "dependencies": {
-    "@substrate-platform/auth": "workspace:*",
-    "@substrate-platform/ui": "workspace:*",
-    "@substrate-platform/contracts": "workspace:*",
     "@substrate-platform/config": "workspace:*",
-    "@substrate-platform/observability": "workspace:*"
+    "@substrate-platform/contracts": "workspace:*",
+    "@substrate-platform/observability": "workspace:*",
+    "@substrate-platform/ui": "workspace:*"
   },
   "peerDependencies": {
-    "next": "^16.0.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
+    "@tanstack/react-query": "^5.65.0",
     "gsap": "^3.13.0",
     "lenis": "^1.1.18",
-    "@tanstack/react-query": "^5.65.0"
+    "next": "^16.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@types/react": "^19.2.17",
