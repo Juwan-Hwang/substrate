@@ -16,7 +16,8 @@
       "@substrate-platform/ai",
       "@substrate-platform/site",
       "@substrate-platform/auth",
-      "@substrate-platform/graphics"
+      "@substrate-platform/graphics",
+      "@substrate-platform/i18n"
     ]
   ],
   "linked": [],

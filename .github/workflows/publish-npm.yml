@@ -23,7 +23,7 @@ on:
 # ── Prerequisites (one-time setup, per package) ─────────────────────
 #
 # Trusted Publishing is configured PER PACKAGE on npmjs.com.
-# You must configure ALL 13 packages listed below:
+# You must configure ALL 14 packages listed below:
 #
 #   1.  @substrate-platform/contracts
 #   2.  @substrate-platform/config
@@ -38,12 +38,13 @@ on:
 #  11.  @substrate-platform/ai
 #  12.  @substrate-platform/graphics
 #  13.  @substrate-platform/observability
+#  14.  @substrate-platform/i18n  (new: bootstrap-publish once manually first)
 #
 # For EACH package, on npmjs.com:
 #
 #   1. Go to the package page → "Settings" → "Trusted Publishing"
 #   2. Add a trusted publisher with EXACTLY these values:
-#        Repository:  Juwan-Hwang/substrate
+#        Repository:  <owner>/<repo> of this repository (see package.json "repository")
 #        Workflow:    .github/workflows/publish-npm.yml
 #        Environment: (leave blank — we don't use GitHub Environments)
 #   3. Enable "Publish provenance" for automatic SLSA provenance.
@@ -73,6 +74,10 @@ jobs:
     outputs:
       channel: ${{ steps.parse.outputs.channel }}
     steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Verify OIDC is available
@@ -144,6 +149,10 @@ jobs:
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -222,6 +231,7 @@ jobs:
             packages/contracts
             packages/config
             packages/tokens
+            packages/i18n
             crates/wasm/pkg
             packages/auth
             packages/ui
@@ -244,6 +254,14 @@ jobs:
             # Idempotent re-runs: skip versions that are already on the registry.
             if npm view "$name@$version" version >/dev/null 2>&1; then
               echo "↷ $name@$version already published — skipping"
+              continue
+            fi
+
+            # Trusted Publishing can only be configured for a package that already
+            # exists on npm. A brand-new package needs a one-time manual bootstrap
+            # publish; until then, warn loudly instead of failing the release.
+            if ! npm view "$name" name >/dev/null 2>&1; then
+              echo "::warning::$name is not on npm yet — bootstrap it once with 'npm publish --access public' from $pkg, then add the Trusted Publisher. Skipping."
               continue
             fi
 
@@ -302,6 +320,10 @@ jobs:
     timeout-minutes: 15
     if: needs.verify-config.outputs.channel == 'canary'
     steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
       - name: Create clean test directory
         run: mkdir -p /tmp/registry-test
 
