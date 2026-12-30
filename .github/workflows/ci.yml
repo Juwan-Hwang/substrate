@@ -243,14 +243,9 @@ jobs:
         working-directory: ./packages/ui
       - name: Install Playwright
         run: bunx playwright install --with-deps chromium
-      - name: Serve & Test Storybook
-        run: |
-          bunx http-server storybook-static --port 6006 --silent &
-          SERVER_PID=$!
-          sleep 3
-          bunx wait-on http://localhost:6006 --timeout 30000
-          bunx test-storybook --url http://localhost:6006
-          kill $SERVER_PID
+        working-directory: ./packages/ui
+      - name: Test stories (Vitest browser mode + axe)
+        run: bun run test-storybook
         working-directory: ./packages/ui
 
   lighthouse:

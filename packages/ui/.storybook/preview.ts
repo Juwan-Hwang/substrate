@@ -1,4 +1,4 @@
-import type { Preview } from '@storybook/react';
+import type { Preview } from '@storybook/react-vite';
 
 import '../src/styles.css';
 
@@ -12,6 +12,8 @@ const preview: Preview = {
       },
       default: 'dark',
     },
+    // Every story is an axe WCAG check in `test-storybook`; violations fail CI.
+    a11y: { test: 'error' },
   },
 };
 

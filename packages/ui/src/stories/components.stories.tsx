@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from '@storybook/react';
+import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Badge, Box, Button, GlassCard, Stack, Switch } from '../components';
 
 const meta: Meta = {
