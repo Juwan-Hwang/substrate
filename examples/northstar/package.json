@@ -16,6 +16,7 @@
   "dependencies": {
     "@substrate-platform/config": "workspace:*",
     "@substrate-platform/content": "workspace:*",
+    "@substrate-platform/observability": "workspace:*",
     "@substrate-platform/site": "workspace:*",
     "@substrate-platform/ui": "workspace:*",
     "@vercel/og": "^0.6.5",

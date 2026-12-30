@@ -43,3 +43,11 @@ test('unknown routes return the not-found page', async ({ page }) => {
   const response = await page.goto('/this-route-does-not-exist');
   expect(response?.status()).toBe(404);
 });
+
+test('health endpoint reports pass as application/health+json', async ({ request }) => {
+  const res = await request.get('/api/health');
+  expect(res.status()).toBe(200);
+  expect(res.headers()['content-type']).toContain('application/health+json');
+  expect(res.headers()['cache-control']).toContain('no-store');
+  expect(await res.json()).toMatchObject({ status: 'pass', serviceId: 'northstar' });
+});
