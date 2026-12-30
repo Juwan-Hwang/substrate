@@ -1,0 +1,57 @@
+name: Bug report
+description: Something in Substrate is broken or behaves unexpectedly.
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time to report a bug. Please search existing issues first.
+  - type: dropdown
+    id: package
+    attributes:
+      label: Affected package
+      options:
+        - "@substrate-platform/site"
+        - "@substrate-platform/content"
+        - "@substrate-platform/ui"
+        - "@substrate-platform/tokens"
+        - "@substrate-platform/auth"
+        - "@substrate-platform/edge"
+        - "@substrate-platform/db"
+        - "@substrate-platform/ai"
+        - "@substrate-platform/observability"
+        - "@substrate-platform/graphics"
+        - "@substrate-platform/contracts"
+        - "@substrate-platform/config"
+        - "@substrate-platform/wasm"
+        - create-substrate-site
+        - Examples / docs
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: e.g. 0.2.0-canary.15
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: Steps, a code snippet, or a link to a repository that reproduces the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: OS, Bun / Node version, Next.js version, browser, deployment target.
+      render: text

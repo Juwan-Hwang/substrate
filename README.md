@@ -3,6 +3,11 @@
 [![npm](https://img.shields.io/npm/v/@substrate-platform/site?include_prereleases&label=%40substrate-platform%2Fsite)](https://www.npmjs.com/package/@substrate-platform/site)
 [![npm canary](https://img.shields.io/npm/v/@substrate-platform/contracts@canary?label=canary)](https://www.npmjs.com/package/@substrate-platform/contracts)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](./LICENSE)
+[![CI](https://github.com/Juwan-Hwang/substrate/actions/workflows/ci.yml/badge.svg)](https://github.com/Juwan-Hwang/substrate/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/Juwan-Hwang/substrate/actions/workflows/codeql.yml/badge.svg)](https://github.com/Juwan-Hwang/substrate/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Juwan-Hwang/substrate/badge)](https://scorecard.dev/viewer/?uri=github.com/Juwan-Hwang/substrate)
+[![Lighthouse](https://img.shields.io/badge/lighthouse-100%20%C2%B7%20100%20%C2%B7%20100-brightgreen)](./lighthouserc.json)
+[![npm provenance](https://img.shields.io/badge/npm-provenance-blue)](https://docs.npmjs.com/generating-provenance-statements)
 
 An open-source platform for building modern personal sites.
 
@@ -36,7 +41,7 @@ Substrate (this repo)
 Substrate packages are published to npm under the `@substrate-platform` scope.
 You don't need to clone this repo.
 
-Requires [Bun](https://bun.sh) `>= 1.4.0` or [Node.js](https://nodejs.org) `>= 22.0.0`.
+Requires [Bun](https://bun.sh) `>= 1.5.0` or [Node.js](https://nodejs.org) `>= 22.0.0`.
 
 ```bash
 # Scaffold a new site — resolves @substrate-platform/*@canary from npm
@@ -295,7 +300,7 @@ selected feature profile.
 
 **Observability** — OpenTelemetry, Sentry, PostHog
 
-**Tooling** — Bun 1.4.0, Turborepo, Biome + oxlint, Vitest, Playwright, Lighthouse CI, Nix devshell
+**Tooling** — Bun 1.5, Turborepo, Biome + oxlint, Vitest, Playwright, Lighthouse CI, Nix devshell
 
 **Deployment** — Vercel (web), Cloudflare Workers (edge), GitHub Actions (CI/CD)
 

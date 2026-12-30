@@ -1,0 +1,8 @@
+# Default owner for everything in the repository.
+* @Juwan-Hwang
+
+# Security-sensitive areas — changes always need owner review.
+/packages/auth/        @Juwan-Hwang
+/packages/edge/        @Juwan-Hwang
+/.github/              @Juwan-Hwang
+/scripts/              @Juwan-Hwang
