@@ -23,19 +23,19 @@
 
 ## 2. Authorization Policy (`AuthorizationPolicy`)
 
-A pure async function that evaluates decisions based on caller principal, operation type (`create`, `read`, `update`, `delete`, `publish`, `transition`), and target entity:
+A pure async function that evaluates decisions based on caller principal, operation type (`AuthOperation`: `read`, `write`, `delete`, `publish`, `transition`), and target entity:
 
 ```ts
 export interface AuthorizationPolicy {
   decide(context: AuthorizationContext): Promise<AuthorizationDecision>;
 }
 
+export type AuthOperation = 'read' | 'write' | 'delete' | 'publish' | 'transition';
+
 export interface AuthorizationContext {
   readonly principal: Principal;
   readonly entityRef: EntityRef;
   readonly operation: AuthOperation;
-  readonly targetLifecycleState?: string;
-  readonly targetVisibility?: string;
 }
 ```
 

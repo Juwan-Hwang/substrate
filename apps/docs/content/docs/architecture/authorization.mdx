@@ -1,0 +1,126 @@
+---
+title: Authorization
+description: Dual-layer authorization — semantic policy decisions for mutations, and constraint pushdown for queries and search.
+---
+
+Substrate combines two layers, both supplied by the application through one
+`AuthorizationBundle`:
+
+```text
+                Principal + Entity + Operation
+                              │
+             ┌────────────────┴────────────────┐
+             ▼                                 ▼
+   Layer 1: Semantic policy          Layer 2: Constraint pushdown
+   (AuthorizationPolicy)             (ConstraintCompiler)
+   - preflight checks                - SQL WHERE fragments
+   - in-transaction revalidation     - Orama search filters
+   - boolean decision                - in-memory predicates
+```
+
+## Principals and operations
+
+```ts
+export interface Principal {
+  readonly userId: string | null; // null = anonymous
+  readonly roles: readonly string[]; // application-defined
+}
+
+export type AuthOperation = 'read' | 'write' | 'delete' | 'publish' | 'transition';
+```
+
+`principal(userId, roles?)` builds one; `ANONYMOUS` is the frozen anonymous
+principal.
+
+## Layer 1 — semantic policy
+
+```ts
+export interface AuthorizationContext {
+  readonly principal: Principal;
+  readonly entityRef: EntityRef;
+  readonly operation: AuthOperation;
+}
+
+export interface AuthorizationPolicy {
+  decide(ctx: AuthorizationContext): Promise<{ readonly allow: boolean }>;
+}
+```
+
+`decide()` is a pure (possibly async, for entity resolution) function. It must
+return a decision — never SQL, Drizzle, Orama or any backend type.
+
+### Two-phase checks
+
+| Phase                 | Function                     | Where                         | Binding?                                    |
+| --------------------- | ---------------------------- | ----------------------------- | ------------------------------------------- |
+| A — preflight         | `preflight(bundle, ctx)` → `{ allow, reason? }` | Outside the transaction | **Advisory only** — fast UI feedback        |
+| B — revalidation      | `revalidate(bundle, ctx)` → `boolean`           | Inside the transaction, after row locks | **Binding** — on `false`, roll back and return 403 |
+
+<Callout type="warn">
+  Never treat preflight as the final decision, even on a single-author site.
+  Revalidating after `SELECT … FOR UPDATE` is what prevents time-of-check /
+  time-of-use races. `executePublish()` does both for you.
+</Callout>
+
+## Layer 2 — constraint pushdown
+
+Instead of fetching rows and filtering them in memory, reads compile the
+principal's permissions into backend-native constraints:
+
+1. `bundle.buildQueryIntent(principal)` → a serializable, backend-neutral
+   `AuthQueryIntent` (or `null` for no access);
+2. a `ConstraintCompiler` per backend turns the intent into a fragment;
+3. the platform's query layer executes it.
+
+```ts
+export interface ConstraintCompiler<TQueryFragment> {
+  compile(intent: AuthQueryIntent): TQueryFragment;
+}
+
+export interface AuthorizationBundle {
+  readonly policy: AuthorizationPolicy;
+  readonly buildQueryIntent: (principal: Principal) => Promise<AuthQueryIntent | null>;
+  readonly compilers: {
+    readonly postgres?: ConstraintCompiler<SqlFragment>; // { sql, params }
+    readonly orama?: ConstraintCompiler<OramaFilter>;
+    readonly memory?: ConstraintCompiler<MemoryPredicate>;
+  };
+}
+```
+
+A compiler is a **pure function**: it must not hold a connection, perform
+I/O or call the query engine — it only produces a fragment.
+
+```ts
+const bundle: AuthorizationBundle = {
+  policy: {
+    async decide({ principal, operation }) {
+      if (operation === 'read') return { allow: true };
+      return { allow: principal.roles.includes('owner') };
+    },
+  },
+  buildQueryIntent: async (p) => ({ userId: p.userId }),
+  compilers: {
+    postgres: {
+      compile: (intent) =>
+        intent.userId
+          ? { sql: "visibility = 'public' OR owner_id = $1", params: [intent.userId] }
+          : { sql: "visibility = 'public'", params: [] },
+    },
+  },
+};
+```
+
+## Search privacy
+
+Private documents must never reach a client-side search bundle.
+
+- `assertStaticIndexIsPublic(items, isPublic?)` throws `SearchPrivacyViolation`
+  if any item in a static index is not public (default: `visibility === 'public'`).
+- `mustUseServer(mode, principal)` is `true` for `server` and `hybrid` search
+  modes, and for `static` mode whenever the principal is authenticated.
+- `authorizedSearch(params, executeQuery)` runs server-side search with the
+  principal's query intent and returns nothing when the intent is `null`.
+
+The [boundary gate](/docs/architecture/boundaries) also rejects route files
+that combine a client-side search library with auth imports.

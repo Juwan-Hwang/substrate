@@ -1,0 +1,81 @@
+---
+title: Bundle budgets
+description: Every published entry point has a brotli size budget, checked by bun run size and enforced in CI.
+---
+
+Substrate keeps its packages small by measuring what a consumer actually pays
+for. `bun run size` runs `scripts/check-size.ts`, a Bun-native checker (no
+size-limit, no webpack) driven by `size-budgets.json`.
+
+## How it measures
+
+For every budget entry the script:
+
+1. bundles the built ESM entry with `Bun.build` — minified, tree-shaken, with
+   the package's declared dependencies kept external, so only the package's
+   own code is counted;
+2. compresses the result with brotli (and gzip, for reference);
+3. fails if the **brotli** size exceeds the entry's `limit`.
+
+Entries with `"bundle": false` (such as the WASM binary) are measured as raw
+files.
+
+## Commands
+
+```bash
+bun run build              # budgets measure dist/ output — build first
+bun run size               # check every budget
+bun run size --group js    # only JavaScript entry points
+bun run size --group wasm  # only the WASM binary
+bun run size --json        # machine-readable output
+```
+
+Output lists each entry with its brotli size against the limit, the
+percentage used, and gzip / minified sizes. A missing build output counts as
+a failure.
+
+## `size-budgets.json`
+
+```json
+[
+  {
+    "name": "@substrate-platform/site/security",
+    "path": "packages/site/dist/security.js",
+    "limit": "1000 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/wasm (binary)",
+    "path": "crates/wasm/pkg/substrate_wasm_bg.wasm",
+    "limit": "94.8 kB",
+    "bundle": false,
+    "group": "wasm"
+  }
+]
+```
+
+| Field    | Meaning                                                             |
+| -------- | ------------------------------------------------------------------- |
+| `name`   | Display name                                                        |
+| `path`   | Built file, relative to the repository root                         |
+| `limit`  | Maximum brotli size: `B`, `kB` (1000), `KiB` (1024), `MB` or `MiB`  |
+| `bundle` | `false` to measure the raw file; defaults to bundling               |
+| `group`  | Selected by `--group`; defaults to `js`                             |
+
+## In CI
+
+The CI workflow runs `bun run size --group js` after the package build and
+`bun run size --group wasm` after the WASM build. When `GITHUB_STEP_SUMMARY`
+is set, the script appends a Markdown table (brotli, gzip, minified, limit,
+status) to the job summary.
+
+<Callout type="info">
+  When a budget fails, shrink the code first. Raise the limit only
+  deliberately, in the same change, so the increase is reviewed.
+</Callout>
+
+## Adding a package
+
+When you add a package or a subpath export, add a budget entry for its built
+file. Set the limit a little above the current brotli size so regressions
+surface immediately.

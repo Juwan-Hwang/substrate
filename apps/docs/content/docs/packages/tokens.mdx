@@ -1,0 +1,52 @@
+---
+title: '@substrate-platform/tokens'
+description: Design tokens authored as JSON and compiled to CSS custom properties with Style Dictionary.
+---
+
+The token package has no JavaScript API. It compiles three JSON tiers in
+`src/` into two CSS files that `@substrate-platform/ui/styles.css` imports for
+you.
+
+| Tier      | File                 | Groups                                                                            |
+| --------- | -------------------- | --------------------------------------------------------------------------------- |
+| Primitive | `src/primitive.json` | `color`, `space`, `radius`, `shadow`, `time`, `easing`, `z-index`, `fontSize`     |
+| Semantic  | `src/semantic.json`  | `text`, `bg`, `surface`, `border`, `color`, `focus`, `shadow`, `transition`, `glass`, `brightness` |
+| Component | `src/component.json` | `button`, `input`, `card`, `badge`, `dropdown`, `switch`, `modal`, `panel`        |
+
+## Output
+
+`bun --filter @substrate-platform/tokens build` runs
+`style-dictionary build --config config.mjs` and writes:
+
+- **`build/css/variables.css`** — every token as `--substrate-<path>`. Dark
+  values are the `:root` defaults; semantic tokens with a `lightValue` are
+  overridden under `html:not(.dark)`.
+- **`build/css/theme.css`** — accent themes applied by a class on `<html>`:
+  `theme-blue`, `theme-green`, `theme-orange`, `theme-pink`, `theme-purple`.
+  Each sets `--accent-primary`, `--accent-glow` and `--accent-rgb`.
+
+```css
+:root {
+  --substrate-button-radius: 24px;
+  --substrate-card-blur: blur(16px);
+  /* … */
+}
+```
+
+## Using tokens
+
+Most sites never import this package directly — importing
+`@substrate-platform/ui/styles.css` brings both files in. To restyle, override
+the variables in your own stylesheet after the platform imports:
+
+```css
+@import "@substrate-platform/ui/styles.css";
+
+:root {
+  --accent-primary: #7c8ba0;
+  --substrate-card-radius: 12px;
+}
+```
+
+A contrast test (`test/contrast.test.ts`) guards colour pairs against WCAG
+contrast regressions.

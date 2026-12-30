@@ -1,0 +1,33 @@
+{
+  "name": "@substrate-platform/docs",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "build": "next build --turbopack",
+    "start": "next start",
+    "lint": "biome check .",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf .next .source .turbo"
+  },
+  "dependencies": {
+    "@substrate-platform/site": "workspace:*",
+    "fumadocs-core": "^17.0.8",
+    "fumadocs-mdx": "^16.1.7",
+    "fumadocs-ui": "^17.0.8",
+    "next": "16.3.0-preview.6",
+    "react": "19.3.0-canary-28cd4bb0-20260723",
+    "react-dom": "19.3.0-canary-28cd4bb0-20260723"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.3",
+    "@types/mdx": "^2.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "babel-plugin-react-compiler": "^1.0.0",
+    "tailwindcss": "^4.3.3"
+  }
+}

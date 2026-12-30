@@ -1,0 +1,113 @@
+---
+title: Installation
+description: Install Substrate packages into an existing Next.js project, or set up the monorepo for development.
+---
+
+## Requirements
+
+| Tool           | Version     | Needed for                         |
+| -------------- | ----------- | ---------------------------------- |
+| Bun            | `>= 1.5.0`  | Package manager, scripts, tests    |
+| Node.js        | `>= 22.0.0` | Next.js runtime                    |
+| Rust toolchain | stable      | Only for building the WASM crate   |
+
+## Add packages to an existing app
+
+Every package is published to npm under the `@substrate-platform` scope. A
+typical site starts with the shell, the components and the feature manifest:
+
+```bash
+npm install @substrate-platform/site@canary @substrate-platform/ui@canary @substrate-platform/config@canary
+```
+
+```bash
+bun add @substrate-platform/site@canary @substrate-platform/ui@canary @substrate-platform/config@canary
+```
+
+Add other packages only when you enable the matching feature — for example
+`@substrate-platform/auth` for admin sign-in or `@substrate-platform/db` for
+PostgreSQL.
+
+### Release channels
+
+| Channel | Tag       | Stability                          |
+| ------- | --------- | ---------------------------------- |
+| Canary  | `@canary` | Bleeding edge — manual CI releases |
+| Stable  | `@latest` | Production-ready releases          |
+
+All platform packages are released together at the same version (a Changesets
+`fixed` group), so always install matching versions.
+
+## Wire up the CSS
+
+Substrate uses a three-tier CSS contract. Your `globals.css` owns the Tailwind
+entry; the platform packages never import Tailwind themselves:
+
+```css
+/* Tier 1: Tailwind v4 entry, processed by @tailwindcss/postcss */
+@import "tailwindcss";
+
+/* Tier 2: platform design tokens + component styles */
+@import "@substrate-platform/ui/styles.css";
+
+/* Tier 3: Tailwind theme bridge + platform utilities (optional) */
+@import "@substrate-platform/site/globals.css";
+
+/* Application-specific tokens */
+:root {
+  --accent-primary: #7c8ba0;
+}
+```
+
+<Callout type="warn">
+  Keep `@import "tailwindcss"` in your own stylesheet. Turbopack resolves CSS
+  imports relative to the importing file, so a Tailwind import inside a
+  platform package would fail to resolve.
+</Callout>
+
+## Root layout
+
+```tsx title="src/app/layout.tsx"
+import { SubstrateLayout, createMetadata } from '@substrate-platform/site';
+import { GeistSans } from 'geist/font/sans';
+import type { ReactNode } from 'react';
+import './globals.css';
+
+export const metadata = createMetadata({
+  name: 'My Site',
+  url: 'https://example.com',
+  description: 'Notes and projects.',
+});
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return <SubstrateLayout fontClass={GeistSans.variable}>{children}</SubstrateLayout>;
+}
+```
+
+## Instrumentation
+
+`registerInstrumentation()` initialises the feature manifest, warns about
+missing environment variables, and starts OpenTelemetry on the Node.js runtime
+when `OTEL_EXPORTER_OTLP_ENDPOINT` is set:
+
+```ts title="src/instrumentation.ts"
+import { registerInstrumentation } from '@substrate-platform/site/instrumentation';
+
+export const register = registerInstrumentation({
+  featurePreset: 'minimal',
+  serviceName: 'my-site',
+});
+```
+
+## Developing the monorepo
+
+Contributors work in the Substrate repository itself:
+
+```bash
+bun install
+bun run dev
+bun run test        # unit tests (Vitest, per package via Turbo)
+bun run check       # lint + boundary + typecheck + test — run before pushing
+bun run test:e2e    # Playwright smoke tests against examples/northstar
+bun run wasm:build  # build the WASM bindings (requires Rust)
+```

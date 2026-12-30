@@ -1,0 +1,108 @@
+---
+title: Releasing
+description: How Substrate packages are versioned with Changesets and published to npm with trusted publishing and provenance.
+---
+
+Substrate uses Changesets for versioning
+and a manually dispatched GitHub Actions workflow
+(`.github/workflows/publish-npm.yml`) that publishes to npm with **trusted
+publishing** (OIDC) and **provenance**. No long-lived npm token exists. The
+full maintainer runbook is `docs/RELEASING.md` in the repository.
+
+## Pipeline
+
+```text
+Changeset (.changeset/*.md)
+    ↓
+"Publish npm" workflow (manual dispatch, channel: canary | latest)
+    ↓
+changeset version  →  workspace:* replaced with semver ranges
+    ↓
+npm publish --provenance --tag <channel>  (OIDC, in layer order)
+    ↓
+Version commit + tag pushed back to main, GitHub release created
+```
+
+## 1. Add a changeset
+
+```bash
+bunx changeset
+```
+
+Pick the packages and bump type (`patch`, `minor` or `major`) and describe the
+change. Commit the generated `.changeset/*.md` with your code.
+
+## 2. Fixed group
+
+All `@substrate-platform/*` packages (including `wasm` and `i18n`) form a
+Changesets **fixed** group in `.changeset/config.json`: when any one is
+bumped, every package in the group is released at the same version. Consumers
+therefore always install a consistent set. `create-substrate-site` is
+versioned independently, because it resolves platform packages from dist-tags
+at install time.
+
+## 3. Publish
+
+In GitHub: **Actions → Publish npm → Run workflow**, then choose a channel.
+
+| Channel  | npm tag   | Behaviour                                         |
+| -------- | --------- | ------------------------------------------------- |
+| `canary` | `@canary` | Enters Changesets prerelease mode for the run     |
+| `latest` | `@latest` | Stable release                                    |
+
+The workflow:
+
+1. verifies that OIDC is available (`id-token: write`) and prints the
+   trusted-publisher values it expects;
+2. upgrades npm (trusted publishing needs npm `>= 11.5.1`), installs with
+   `bun install --frozen-lockfile` and builds every package;
+3. validates the packages (`bun run lint:packages` — publint + attw);
+4. runs `changeset version`, then `scripts/replace-workspace-deps.ts`;
+5. publishes each package with `npm publish --access public --provenance`
+   in topological order;
+6. pushes the version commit and tag, creates a GitHub release, and finally
+   installs the packages from the registry to verify they import.
+
+Runs never overlap (`concurrency: publish-npm`).
+
+### Publish order
+
+```text
+Layer 0: contracts, config, tokens, i18n
+Layer 1: wasm
+Layer 2: ui, content, db, observability, auth
+Layer 3: edge, ai, site, graphics
+Layer 4: create-substrate-site
+```
+
+`@substrate-platform/wasm` must be published before
+`@substrate-platform/graphics`, which depends on it at runtime.
+
+## Trusted publishing setup
+
+Trusted publishing is configured **per package** on npmjs.com, once:
+
+1. Open the package → **Settings** → **Trusted Publishing**.
+2. Add a GitHub Actions publisher with the repository, the workflow file
+   `.github/workflows/publish-npm.yml`, and no environment.
+3. Enable provenance.
+
+If any value differs from the workflow, the OIDC exchange fails at publish
+time.
+
+<Callout type="warn">
+  Trusted publishing can only be configured for a package that already exists
+  on npm. A brand-new package needs one manual bootstrap publish
+  (`npm publish --access public`); until then the workflow skips it with a
+  warning instead of failing the release.
+</Callout>
+
+## Installing a channel
+
+```bash
+npm install @substrate-platform/site@canary
+npm install @substrate-platform/site@latest
+```
+
+Every published version carries an npm provenance attestation linking it to
+the workflow run that built it.

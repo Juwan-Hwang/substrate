@@ -1,0 +1,84 @@
+---
+title: Lifecycle
+description: A generic, type-safe finite state machine — states and events are always defined by the application.
+---
+
+The lifecycle engine validates transitions and resolves target states
+without hardcoding any state. The platform never assumes `draft`,
+`published`, `archived` or `review` exist.
+
+## Definition
+
+```ts
+export interface LifecycleDefinition<State extends string = string, Event extends string = string> {
+  readonly initial: State;
+  readonly states: readonly State[];
+  /** Allowed transitions keyed by event. Each value is [from, to]. */
+  readonly transitions: Readonly<Record<Event, readonly [from: State, to: State]>>;
+}
+```
+
+Each event maps to exactly one `[from, to]` pair.
+
+## Example
+
+```ts
+import { createLifecycleEngine, type LifecycleDefinition } from '@substrate-platform/contracts';
+
+type ArticleState = 'draft' | 'under_review' | 'published' | 'archived';
+type ArticleEvent = 'submit_review' | 'publish' | 'archive' | 'revert';
+
+const articleLifecycle: LifecycleDefinition<ArticleState, ArticleEvent> = {
+  initial: 'draft',
+  states: ['draft', 'under_review', 'published', 'archived'],
+  transitions: {
+    submit_review: ['draft', 'under_review'],
+    publish: ['under_review', 'published'],
+    archive: ['published', 'archived'],
+    revert: ['under_review', 'draft'],
+  },
+};
+
+const engine = createLifecycleEngine(articleLifecycle);
+
+engine.canTransition('draft', 'submit_review'); // true
+engine.canTransition('draft', 'publish'); // false — must be reviewed first
+engine.transition('draft', 'submit_review'); // 'under_review'
+engine.transition('draft', 'publish'); // null
+engine.getAvailableEvents('under_review'); // ['publish', 'revert']
+```
+
+## API
+
+| Function / member                          | Behaviour                                                                 |
+| ------------------------------------------ | ------------------------------------------------------------------------- |
+| `validateLifecycle(def)`                   | `{ valid, errors }`: at least one state, no duplicates, `initial` in `states`, every transition's `from` and `to` in `states` |
+| `createLifecycleEngine(def)`               | Validates and **throws** on an invalid definition; returns a `LifecycleEngine` |
+| `engine.canTransition(current, event)`     | Whether `event` applies from `current`                                    |
+| `engine.transition(current, event)`        | Target state, or `null` if not allowed                                    |
+| `engine.getAvailableEvents(current)`       | Events that can fire from `current`                                       |
+| `resolveTransition(def, current, event)`   | Stateless equivalent of `transition`                                      |
+| `availableTransitions(def, current)`       | Stateless equivalent of `getAvailableEvents`                              |
+
+All functions are pure — no I/O or side effects.
+
+## In a change set
+
+A lifecycle change is a `transition_lifecycle` operation with the resolved
+target state, resolved by the application with its engine. When such a change
+set goes through `executePublish()`, every affected entity is authorized with
+the `publish` operation (change sets without a lifecycle transition are
+authorized as `write`):
+
+```ts
+const target = engine.transition(current.lifecycleState as ArticleState, 'publish');
+if (!target) throw new Error('Not allowed from this state');
+
+const changeset = createChangeSet(
+  [{ kind: 'transition_lifecycle', ref: entityRef('article', id), target }],
+  principalId,
+);
+```
+
+Persisted state lives in the `lifecycle_state` column of the platform
+`entities` table.

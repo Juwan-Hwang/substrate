@@ -143,6 +143,25 @@ bun dev --filter my-site
 
 See [`CONTRIBUTING.md`](./CONTRIBUTING.md) for the full development workflow.
 
+## Documentation
+
+The full documentation lives in [`apps/docs`](apps/docs) — a Fumadocs 17 site that
+dogfoods the platform's own security headers and SEO helpers.
+
+```bash
+bun run docs:dev     # http://localhost:3000
+bun run docs:build   # static production build
+```
+
+## Quality Gates
+
+Every push runs: Biome + oxlint + sherif + knip, boundary checks, strict
+TypeScript 7, unit tests with ratcheted coverage, Playwright E2E with an axe
+WCAG 2.2 AA gate (light + dark), Lighthouse CI, publint + attw, **brotli
+bundle-size budgets** for every package entry and the WASM binary
+(`bun run size`), cargo clippy/audit, CodeQL, OpenSSF Scorecard and
+dependency review.
+
 ## Feature Presets
 
 Every deployment declares which capabilities are active via a Feature Manifest
@@ -171,6 +190,8 @@ boundary specification and Turbopack resolver details.
 
 ```text
 substrate/
+├─ apps/
+│  └─ docs/                     #   Documentation site (Fumadocs 17, static search)
 ├─ examples/                    # Focused demos — one per feature preset + consumer validation
 │  ├─ minimal-site/             #   Simplest usage (static content, no backend)
 │  ├─ graphics-lab/             #   WebGPU / WASM / R3F capability demo
@@ -178,11 +199,12 @@ substrate/
 │  ├─ realtime-room/            #   Durable Objects, presence capability demo
 │  ├─ reference-app/            #   Every capability enabled (reference preset)
 │  └─ northstar/                #   Independent consumer validation (fictional site)
-├─ packages/                    # Reusable platform modules (13 published packages)
+├─ packages/                    # Reusable platform modules (14 published packages)
 │  ├─ create-substrate-site/    #   create-substrate-site             — Scaffolding CLI
 │  ├─ contracts/                #   @substrate-platform/contracts     — Type contracts & schemas
 │  ├─ config/                   #   @substrate-platform/config        — Feature manifest & presets
 │  ├─ tokens/                   #   @substrate-platform/tokens        — Design tokens (Style Dictionary)
+│  ├─ i18n/                     #   @substrate-platform/i18n          — Zero-dep ICU i18n on native Intl
 │  ├─ site/                     #   @substrate-platform/site          — Site shell primitives
 │  ├─ ui/                       #   @substrate-platform/ui            — Component library
 │  ├─ content/                  #   @substrate-platform/content       — MDX & content layer
@@ -191,7 +213,7 @@ substrate/
 │  ├─ edge/                     #   @substrate-platform/edge          — Cloudflare Workers (Hono)
 │  ├─ ai/                       #   @substrate-platform/ai            — Vercel AI SDK & RAG
 │  ├─ auth/                     #   @substrate-platform/auth          — Sessions, passkeys, guards
-│  └─ observability/            #   @substrate-platform/observability — OpenTelemetry & telemetry
+│  └─ observability/            #   @substrate-platform/observability — OTel, JSON logs, health, Web Vitals
 ├─ crates/                      # Rust core
 │  ├─ core/                     #   substrate-core          — Graph, SIMD, content
 │  └─ wasm/                     #   substrate-wasm          → WASM bindings

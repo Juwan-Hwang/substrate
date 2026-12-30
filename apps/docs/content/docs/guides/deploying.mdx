@@ -1,0 +1,90 @@
+---
+title: Deploying
+description: Ship a Substrate site to Vercel, Cloudflare Workers, or your own infrastructure with the repository's Dockerfile and Compose stack.
+---
+
+A Substrate site is a standard Next.js 16 app, so any Next.js host works. The
+reference targets are **Vercel** for the web app and **Cloudflare Workers**
+for the optional edge BFF (`@substrate-platform/edge`). For self-hosting, the
+repository ships a multi-stage `Dockerfile` and a `docker-compose.yml`.
+
+## Before you deploy
+
+- Validate configuration with `defineEnv()` so a missing secret fails the
+  deploy, not the first request — see
+  [Environment variables](/docs/guides/environment-variables).
+- Apply the platform security headers with `nextHeaders()` —
+  [Security headers](/docs/guides/security-headers).
+- Add a health endpoint for probes —
+  [Observability](/docs/guides/observability).
+
+## Docker
+
+The `Dockerfile` builds one site from the monorepo on Bun in three stages:
+
+1. **deps** — copies only the lockfile and every workspace `package.json`, then
+   runs `bun install --frozen-lockfile` (cached until a manifest changes);
+2. **builder** — copies the sources and runs `bun run build` inside `APP_DIR`;
+3. **runner** — a non-root `bunjs` user (uid 1001) with `NODE_ENV=production`,
+   `PORT=3000` and `HOSTNAME=0.0.0.0`, running `bun run start` (`next start`).
+
+```bash
+docker build \
+  --build-arg APP_DIR=examples/northstar \
+  --build-arg APP_VERSION=0.2.0 \
+  --build-arg REVISION=$(git rev-parse HEAD) \
+  --build-arg CREATED=$(date -u +%Y-%m-%dT%H:%M:%SZ) \
+  -t my-site .
+
+docker run -p 3000:3000 -e AUTH_SECRET=… my-site
+```
+
+`APP_DIR` defaults to `examples/minimal-site`. `APP_VERSION`, `REVISION` and
+`CREATED` fill the OCI image labels.
+
+<Callout type="info">
+  The image's base is `oven/bun:canary`. The `deps` stage copies an explicit
+  list of workspace manifests; when you add a workspace package, add its
+  `package.json` there too or the frozen install fails.
+</Callout>
+
+## Docker Compose
+
+`docker-compose.yml` runs the web app plus optional backing services via
+profiles:
+
+```bash
+docker compose up -d                     # web only
+docker compose --profile database up -d  # web + PostgreSQL 17 (pgvector) + Redis 7
+docker compose --profile full up -d      # everything
+docker compose down -v                   # tear down and remove volumes
+```
+
+| Service    | Image                    | Notes                                                                 |
+| ---------- | ------------------------ | --------------------------------------------------------------------- |
+| `web`      | built from `Dockerfile`  | Port `WEB_PORT` (3000); gets `DATABASE_URL`, `REDIS_URL`, `NEXT_PUBLIC_SITE_URL`, `AUTH_SECRET` |
+| `postgres` | `pgvector/pgvector:pg17` | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` (default `substrate`); runs `docker/init.sql` on first start |
+| `redis`    | `redis:7-alpine`         | Append-only, 256 MB `allkeys-lru`                                     |
+
+Both data services have health checks and persistent volumes. Without a
+profile, point `DATABASE_URL` and `REDIS_URL` at external services.
+
+<Callout type="warn">
+  The Compose defaults (`substrate` / `substrate`) are for local development.
+  Override every credential, and set a real `AUTH_SECRET`, before exposing the
+  stack.
+</Callout>
+
+## Vercel
+
+Import the site's directory as a project; Vercel detects Next.js. Set the
+environment variables your features require and, for tracing,
+`OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS`.
+
+## Cloudflare Workers (edge BFF)
+
+Build your Worker on `createEdgeApp()` from `@substrate-platform/edge`, bind
+the resources it uses (Hyperdrive, R2, Queues, Durable Objects, Workers AI) in
+your Wrangler configuration, and set `ALLOWED_ORIGINS` to the site's origin so
+CORS admits it. Validate bindings with
+`defineEnv(manifest, { source: env })`.

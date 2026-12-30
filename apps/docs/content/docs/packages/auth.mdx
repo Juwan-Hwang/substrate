@@ -1,0 +1,108 @@
+---
+title: '@substrate-platform/auth'
+description: Administrative identity, stateless signed sessions, passkeys, rate-limited login and route guards.
+---
+
+```bash
+bun add @substrate-platform/auth @substrate-platform/contracts
+```
+
+Domain-agnostic authentication primitives for the people who run a site (not
+end-user accounts). Everything is framework-agnostic: handlers take a standard
+`Request` and return a `Response`, so they mount directly as Next.js route
+handlers or in a Worker.
+
+- **Dual-channel extraction** — `Authorization: Bearer <token>` or a session cookie.
+- **Stateless sessions** — HMAC-SHA256 tokens on Web Crypto with a random nonce and `exp`; no session store.
+- **Timing-safe comparison** and **fail-closed** defaults: an unset or empty secret denies everything.
+- **Loopback development trust** — `createDevelopmentIdentityProvider()` trusts `localhost` only outside production and never through a proxy.
+- **Brute-force protection** — an in-memory rate limiter with a pluggable `RateLimiter` interface.
+- **Passkeys (WebAuthn)** — registration and authentication ceremonies that issue the same session cookie with `amr: 'fido2'`.
+
+## Exports
+
+| Area       | Exports                                                                                                   |
+| ---------- | --------------------------------------------------------------------------------------------------------- |
+| Providers  | `createStaticTokenIdentityProvider(secret, options?)`, `createDevelopmentIdentityProvider()`, `parseCookies` |
+| Sessions   | `createSessionIssuer(secret, options?)`, `deriveSessionKey(secret)`                                       |
+| Handlers   | `createLoginHandler(options?)`, `createLogoutHandler(options?)`, `createInMemoryRateLimiter`, `extractClientIp` |
+| Guards     | `guardApi(request, { provider })`, `guardPage(request, { provider, loginPath? })`, `assertAdmin(request, provider)`, `sanitizeReturnTo(value, fallback?)` |
+| Passkeys   | `createPasskeyRegistrationHandlers`, `createPasskeyAuthenticationHandlers`, `createInMemoryPasskeyCredentialStore` |
+| Crypto     | `hmacSha256`, `verifyHmacSha256`, `sha256Hex`, `timingSafeEqualStrings`, `base64UrlEncode`, `base64UrlDecode` |
+
+## Identity provider
+
+```ts title="src/lib/auth.ts"
+import {
+  createDevelopmentIdentityProvider,
+  createStaticTokenIdentityProvider,
+  type AdminIdentityProvider,
+} from '@substrate-platform/auth';
+
+export function getAdminIdentityProvider(): AdminIdentityProvider {
+  if (process.env.NODE_ENV === 'production') {
+    return createStaticTokenIdentityProvider(process.env.AUTH_SECRET, {
+      sessionSecret: process.env.AUTH_SESSION_SECRET,
+    });
+  }
+  return createDevelopmentIdentityProvider();
+}
+```
+
+A resolved `AdminIdentity` carries `subject`, `mechanism` and optionally `amr`.
+
+## Login and logout
+
+```ts title="src/app/api/auth/login/route.ts"
+import { createLoginHandler } from '@substrate-platform/auth';
+
+export const POST = createLoginHandler({
+  secret: process.env.AUTH_SECRET,
+  sessionSecret: process.env.AUTH_SESSION_SECRET,
+  cookieName: 'substrate_session',
+});
+```
+
+```ts title="src/app/api/auth/logout/route.ts"
+import { createLogoutHandler } from '@substrate-platform/auth';
+
+export const POST = createLogoutHandler({ cookieName: 'substrate_session' });
+```
+
+Session cookies are never signed with `AUTH_SECRET` directly. Pass the same
+`sessionSecret` to the login handler and the identity provider; when omitted,
+a key is derived from `secret` with `deriveSessionKey()`. Sessions default to
+a 7-day TTL.
+
+<Callout type="info">
+  The rate-limit key uses only platform-guaranteed client IP headers by
+  default. Set `trustProxy: true` only behind a proxy that overwrites
+  forwarding headers. On multi-instance serverless deployments, inject a
+  shared `RateLimiter` (e.g. Redis-backed) instead of the in-memory default.
+</Callout>
+
+## Guards
+
+```ts
+import { guardApi } from '@substrate-platform/auth';
+import { getAdminIdentityProvider } from '@/lib/auth';
+
+export async function POST(request: Request) {
+  const guard = await guardApi(request, { provider: getAdminIdentityProvider() });
+  if (!guard.authorized) return guard.response; // 401 JSON with WWW-Authenticate
+
+  return Response.json({ by: guard.identity.subject });
+}
+```
+
+`guardPage()` returns a 307 redirect to `loginPath` with a sanitized
+`returnTo` parameter (`redirectUrl` is included on the result). Always pass
+user-supplied redirect targets through `sanitizeReturnTo()` to prevent open
+redirects.
+
+## Relation to authorization
+
+This package answers **who** is calling. **What** they may do is decided by
+the application's `AuthorizationPolicy` from `@substrate-platform/contracts`,
+which receives an `AuthOperation` — one of `read`, `write`, `delete`,
+`publish` or `transition`. See [Authorization](/docs/architecture/authorization).

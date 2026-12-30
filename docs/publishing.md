@@ -23,11 +23,16 @@ Publishing directly without previewing or assessing consequences risks unintenti
    User groups domain operations (create, update, change_visibility, delete) into a ChangeSet.
 
 2. Preview & Impact Assessment (Outside DB Transaction):
-   - projectPreview(changeset) -> PreviewState
-   - assessPublicImpact(preview) -> PublicImpactAssessment (newly exposed entities, changed public items)
+   - The application implements PublishDeps.projectPreview(changeset) -> PreviewState
+     and PublishDeps.assessPublicImpact(preview) -> PublicImpactAssessment
+     (these are PublishDeps fields, not platform exports).
+   - Platform helpers build the values: buildPreview(snapshots, serializedState) -> PreviewState,
+     buildImpact(becomesPublic, newlyExposed, serializedImpact, modifiedPublic?, removedPublic?)
+     -> PublicImpactAssessment (newly exposed entities, changed public items).
 
 3. SHA-256 Fingerprint Confirmation:
    - calculateAssessmentFingerprint(impact) -> 64-char SHA-256 hex
+   - confirmPreview(preview, impact) -> PreviewConfirmation { previewHash, impactHash, confirmedAt }
    - User reviews and confirms the impact with confirmation record.
 
 4. Execution Phase (Inside Atomic Transaction):

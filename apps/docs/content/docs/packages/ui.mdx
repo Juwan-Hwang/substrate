@@ -1,0 +1,79 @@
+---
+title: '@substrate-platform/ui'
+description: Accessible React 19 components, component styles and browser effects shared by every Substrate site.
+---
+
+```bash
+bun add @substrate-platform/ui
+```
+
+Peer dependencies: `react`, `react-dom`. Components follow shadcn/ui patterns
+(`class-variance-authority` + Radix `Slot`).
+
+## Entry points
+
+| Import                                      | Contents                                                        |
+| ------------------------------------------- | --------------------------------------------------------------- |
+| `@substrate-platform/ui`                    | Components, `buttonVariants`, and the effects below             |
+| `@substrate-platform/ui/styles.css`         | Design tokens (from `@substrate-platform/tokens`) + `.substrate-*` component styles |
+| `@substrate-platform/ui/3d-effect`          | `setup3DEffect(elements)` — hover tilt for cards and nav items  |
+| `@substrate-platform/ui/status-ring`        | `createStatusRing(button, { revertDelay? })` — circular progress indicator |
+| `@substrate-platform/ui/paint-worklets`     | `registerPaintWorklets()` — idempotent CSS Paint Worklet registration |
+
+## Button
+
+```tsx
+import { Button } from '@substrate-platform/ui';
+
+<Button variant="primary" size="lg" onClick={save}>
+  Save
+</Button>;
+
+<Button variant="danger" busy>
+  Deleting…
+</Button>;
+
+<Button asChild variant="accent">
+  <a href="/archive">Archive</a>
+</Button>;
+```
+
+| Prop      | Values                                                        | Default     |
+| --------- | ------------------------------------------------------------- | ----------- |
+| `variant` | `ghost`, `accent`, `danger`, `warning`, `success`, `primary`  | `ghost`     |
+| `size`    | `default`, `sm`, `lg`, `icon`                                 | `default`   |
+| `asChild` | Render the single child instead of a `<button>` (Radix Slot)  | `false`     |
+| `busy`    | Sets `aria-busy` and disables interaction                     | —           |
+
+Buttons default to `type="button"`. `buttonVariants()` exposes the class
+generator for styling other elements like a button; `ButtonVariant` is the
+variant union type.
+
+## Other components
+
+| Component   | Notes                                                                                     |
+| ----------- | ----------------------------------------------------------------------------------------- |
+| `Badge`     | `variant`: `default`, `accent`, `danger`, `warning`, `success`                            |
+| `GlassCard` | A `div` with the frosted `substrate-glass-card` style                                     |
+| `Switch`    | Controlled: `checked`, `onChange(checked)`; renders `role="switch"`; pass `aria-label` when there is no visible label |
+| `Box`       | Plain `div` primitive                                                                     |
+| `Stack`     | Vertical flex `div`                                                                       |
+
+```tsx
+import { Badge, Switch } from '@substrate-platform/ui';
+
+<Badge variant="success">Live</Badge>;
+<Switch checked={on} onChange={setOn} aria-label="Reduce motion" />;
+```
+
+## Styles
+
+Import the stylesheet once, after Tailwind, in your `globals.css`:
+
+```css
+@import "tailwindcss";
+@import "@substrate-platform/ui/styles.css";
+```
+
+Restyle by overriding `--substrate-*` variables — see
+[`@substrate-platform/tokens`](/docs/packages/tokens).

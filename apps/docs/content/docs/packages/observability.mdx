@@ -1,0 +1,124 @@
+---
+title: '@substrate-platform/observability'
+description: Structured JSON logs with trace correlation, health endpoints, Core Web Vitals to OpenTelemetry, and the OTel Node SDK bootstrap.
+---
+
+```bash
+bun add @substrate-platform/observability
+```
+
+## Entry points
+
+| Import                                     | Contents                                                          |
+| ------------------------------------------ | ----------------------------------------------------------------- |
+| `@substrate-platform/observability`        | Everything below, plus `initSentry` and `createPostHog`           |
+| `@substrate-platform/observability/logger` | `createLogger`                                                    |
+| `@substrate-platform/observability/health` | `createHealthHandler`, `runHealthChecks` (no OTel import)         |
+| `@substrate-platform/observability/vitals` | `reportWebVital`, `createVitalsReporter`, `createVitalsHandler`   |
+| `@substrate-platform/observability/otel`   | `startOTEL`                                                       |
+
+Import from the narrowest subpath you need — the client-side Web Vitals
+reporter, for example, should come from `/vitals`.
+
+## Logger
+
+```ts
+import { createLogger } from '@substrate-platform/observability/logger';
+
+const log = createLogger('publish', {
+  level: 'info', // 'trace' | 'debug' | 'info' | 'warn' | 'error'
+  format: 'json', // or 'pretty'
+  base: { service: 'my-site', region: 'fra1' },
+});
+
+log.info('published', { entity: 'post:p_1' });
+log.child({ requestId: 'r_9' }).error('commit failed', { error: err });
+log.metric({ name: 'publish.duration', value: 42, unit: 'ms', timestamp: Date.now() });
+```
+
+| Option   | Default                                                              |
+| -------- | -------------------------------------------------------------------- |
+| `level`  | `LOG_LEVEL`, else `info` in production and `debug` elsewhere         |
+| `format` | `json` in production, `pretty` elsewhere                             |
+| `base`   | `{}` — static fields merged into every JSON line                     |
+
+In `json` format each entry is one line with `time`, `level`, `scope`, `msg`,
+your `base` and `child` fields, the context, and — when a span is active —
+`trace_id` and `span_id`, so logs link to traces. `Error` values in the
+context are serialised with `name`, `message`, `stack` and `cause`.
+`metric()` records to an OTel histogram (a no-op until the SDK starts).
+
+## Health checks
+
+`createHealthHandler(options)` returns a `(request: Request) => Promise<Response>`
+following the IETF health check draft (`application/health+json`,
+`cache-control: no-store`).
+
+```ts
+import { createHealthHandler } from '@substrate-platform/observability/health';
+
+export const GET = createHealthHandler({
+  version: '1.4.0',
+  serviceId: 'my-site',
+  timeoutMs: 2000, // default per check
+  checks: {
+    database: () => db.execute(sql`select 1`),
+    search: { run: () => pingSearch(), critical: false, timeoutMs: 500 },
+  },
+});
+```
+
+- `?probe=live` skips dependency checks (liveness); the default runs them (readiness).
+- A failing **critical** check (the default) yields `status: 'fail'` and **503**.
+- A failing non-critical check degrades to `warn` with **200**.
+- Failure output never leaks error details — only `check failed` or the timeout message.
+- `HEAD` requests get the status code without a body.
+
+`runHealthChecks(options, live?)` computes the same `HealthResponse` for
+custom transports.
+
+## Web Vitals
+
+```ts
+import { createVitalsHandler, createVitalsReporter, reportWebVital } from '@substrate-platform/observability/vitals';
+```
+
+- **Client:** `reportWebVital` posts to `/api/vitals`; `createVitalsReporter(endpoint)`
+  binds another endpoint. Beacons are batched for five seconds and flushed
+  with `navigator.sendBeacon` (falling back to `fetch` with `keepalive`) when
+  the page is hidden.
+- **Server:** `createVitalsHandler({ maxBatch?, normalizeRoute? })` validates
+  beacons and records `CLS`, `FCP`, `INP`, `LCP`, `TTFB` and `FID` into OTel
+  histograms named `web_vitals.<name>` with `http.route`,
+  `web_vitals.rating` and `web_vitals.navigation_type` attributes. Numeric and
+  UUID path segments collapse to `:id` by default to bound cardinality. It
+  responds `204`, `400` for invalid JSON, `405` for non-POST.
+
+## OpenTelemetry
+
+```ts
+import { startOTEL } from '@substrate-platform/observability/otel';
+
+await startOTEL({
+  endpoint: 'https://otlp.example.com/otlp',
+  headers: { Authorization: 'Basic …' },
+  serviceName: 'my-site',
+  traceSampleRate: 0.1, // parent-based ratio sampler, clamped to 0–1; default 1
+});
+```
+
+`startOTEL()` (server only, idempotent) starts the Node SDK with OTLP/HTTP
+exporters for traces, metrics (every 10 s) and logs at `<endpoint>/v1/…`,
+Node auto-instrumentations (filesystem instrumentation disabled), and a
+graceful shutdown on `SIGTERM`. In Next.js you rarely call it yourself —
+`registerInstrumentation()` from `@substrate-platform/site` calls it when
+`OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+
+## Optional vendors
+
+`initSentry({ dsn, environment, release?, tracesSampleRate? })` and
+`createPostHog({ apiKey, host? })` load `@sentry/nextjs` and `posthog-node`
+lazily. Both are **optional peer dependencies** — install them only if you
+use them.
+
+See the [Observability guide](/docs/guides/observability) for Next.js wiring.

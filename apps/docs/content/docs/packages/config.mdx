@@ -1,0 +1,101 @@
+---
+title: '@substrate-platform/config'
+description: The feature manifest, presets and typed, feature-aware environment validation.
+---
+
+```bash
+bun add @substrate-platform/config
+```
+
+## Entry points
+
+| Import                                | Contents                                                                                   |
+| ------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `@substrate-platform/config`          | Everything below except `strictValidateEnv`                                                |
+| `@substrate-platform/config/features` | Manifest schema, presets, `initFeatures`, `features`, `isEnabled`, `validateEnv`, `strictValidateEnv` |
+| `@substrate-platform/config/env`      | `defineEnv`, `checkFeatureEnv`, `EnvValidationError`, `FEATURE_ENV_REQUIREMENTS`           |
+| `@substrate-platform/config/tsconfig` | Shared `tsconfig.json`                                                                     |
+
+<Callout type="warn">
+  `strictValidateEnv` is exported **only** from
+  `@substrate-platform/config/features`, not from the package root.
+</Callout>
+
+## The feature manifest
+
+`featureManifestSchema` is a Zod object. Every key has a default, so a partial
+object parses to a full manifest:
+
+| Key                       | Type                                      | Default         |
+| ------------------------- | ----------------------------------------- | --------------- |
+| `auth`                    | boolean                                   | `false`         |
+| `comments`                | boolean                                   | `false`         |
+| `analytics`               | boolean                                   | `true`          |
+| `graphics`                | boolean                                   | `true`          |
+| `webgpu`                  | `'progressive' \| 'off'`                  | `'progressive'` |
+| `wasm`                    | boolean                                   | `true`          |
+| `snapshot`                | boolean                                   | `false`         |
+| `contentAddressedStorage` | boolean (requires `snapshot`)             | `false`         |
+| `assets`                  | boolean                                   | `false`         |
+| `search`                  | `'off' \| 'static' \| 'server' \| 'hybrid'` | `'static'`    |
+| `ai`                      | boolean                                   | `false`         |
+| `realtime`                | boolean                                   | `false`         |
+| `edgeReadModel`           | boolean                                   | `false`         |
+| `edge`                    | boolean                                   | `false`         |
+| `queue`                   | boolean                                   | `false`         |
+| `storage`                 | boolean                                   | `false`         |
+| `rateLimit`               | boolean                                   | `false`         |
+| `turnstile`               | boolean                                   | `false`         |
+| `observability`           | boolean                                   | `false`         |
+
+Presets: `minimalSiteFeatures`, `graphicsLabFeatures`, `aiArchiveFeatures`,
+`realtimeRoomFeatures`, `referenceFeatures`.
+
+```ts
+import { featureManifestSchema, initFeatures, isEnabled } from '@substrate-platform/config';
+
+initFeatures(featureManifestSchema.parse({ graphics: false, wasm: false, search: 'static' }));
+
+isEnabled('search'); // true — string features are enabled unless 'off'
+```
+
+`initFeatures()` re-parses the manifest and throws if
+`contentAddressedStorage` is enabled without `snapshot`. `features()` returns
+the active manifest (the minimal preset until `initFeatures()` runs).
+
+## Typed environment — `/env`
+
+`defineEnv(manifest, options?)` validates the environment against exactly the
+variables your **enabled** features need, checks their formats with Zod, and
+returns a frozen, typed object. It throws one `EnvValidationError` listing
+every problem.
+
+```ts title="src/env.ts"
+import { minimalSiteFeatures } from '@substrate-platform/config';
+import { defineEnv } from '@substrate-platform/config/env';
+import { z } from 'zod';
+
+export const env = defineEnv(
+  { ...minimalSiteFeatures, auth: true },
+  { extend: { NEXT_PUBLIC_SITE_URL: z.url() } },
+);
+
+env.AUTH_SECRET; // string, at least 32 characters
+env.NEXT_PUBLIC_SITE_URL; // string
+```
+
+| Option   | Type                       | Default                                    |
+| -------- | -------------------------- | ------------------------------------------ |
+| `extend` | Zod raw shape              | —                                          |
+| `source` | `Record<string, string \| undefined>` | `process.env` (pass the Workers `env` binding at the edge) |
+| `skip`   | boolean                    | `true` when `SKIP_ENV_VALIDATION` is `1` or `true` |
+
+Lower-level helpers:
+
+- `checkFeatureEnv(manifest, source?)` returns `EnvIssue[]` (`{ variable, message }`) without throwing.
+- `validateEnv(manifest?)` returns the missing variable names as strings.
+- `strictValidateEnv(manifest?)` (from `/features`) throws if anything is missing.
+- `FEATURE_ENV_REQUIREMENTS` is the table that drives all of them.
+
+See the [Environment variables guide](/docs/guides/environment-variables) for
+the full feature → variable table.

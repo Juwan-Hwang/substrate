@@ -1,0 +1,66 @@
+---
+title: '@substrate-platform/graphics'
+description: WebGPU / React Three Fiber rendering and WASM-accelerated force-directed graph layout with a full fallback chain.
+---
+
+```bash
+bun add @substrate-platform/graphics
+```
+
+Peer dependency: `react`. Runtime dependency: `@substrate-platform/wasm`.
+Rendering uses the Three.js WebGPU renderer, React Three Fiber and TSL
+shaders, with a fallback chain **WebGPU → WebGL2 → Canvas → static
+HTML/CSS**.
+
+## Entry points
+
+| Import                                | Contents                                                             |
+| ------------------------------------- | -------------------------------------------------------------------- |
+| `@substrate-platform/graphics`        | Everything below                                                     |
+| `@substrate-platform/graphics/core`   | Graph types, `detectRendererTier`, `loadWasm`, `createLayout`, `createGraphLayout` — no React or Three.js |
+| `@substrate-platform/graphics/worker` | The layout Web Worker script used by `createLayoutWorker()`          |
+
+## Graph model
+
+```ts
+type GraphNode = { id: string; label: string; position: Vec3; weight?: number; metadata?: Record<string, unknown> };
+type GraphEdge = { source: string; target: string; weight?: number };
+type KnowledgeGraph = { nodes: GraphNode[]; edges: GraphEdge[] };
+```
+
+## Layout
+
+```ts
+import { createGraphLayout, createLayout, detectRendererTier } from '@substrate-platform/graphics/core';
+
+detectRendererTier(); // 'webgpu' | 'webgl2' | 'canvas' | 'static'
+
+// Synchronous, deterministic CPU layout (Fruchterman–Reingold) — SSR and tests.
+const laidOut = createGraphLayout(graph, { iterations: 300, size: 100 });
+
+// WASM layout: GPU compute when WebGPU is available, CPU WasmGraph otherwise.
+const layout = await createLayout(graph);
+layout.type; // 'gpu' | 'cpu'
+await layout.step(0.016);
+const positions = await layout.positions(); // Float32Array
+```
+
+`createGraphLayout()` needs no WASM or GPU, never mutates its input, keeps Z
+coordinates, and ignores edges to unknown nodes.
+
+## Rendering
+
+| Export                                       | Purpose                                                    |
+| -------------------------------------------- | ---------------------------------------------------------- |
+| `GraphScene3D`                               | R3F scene: `graph`, `positions: Map<string, [x, y, z]>`, `onNodeClick?` |
+| `WebGPUCanvas`, `createWebGPURenderer`       | Three.js WebGPU renderer setup                              |
+| `createLayoutWorker()`, `supportsOffscreenCanvas()` | Run layout off the main thread                       |
+| `edgeGlow`, `noiseDisplacement`              | TSL shader nodes                                            |
+| `GRAPH_LAYOUT_WGSL`                          | The WGSL compute shader source                              |
+
+<Callout type="info">
+  Loading WASM under a strict Content-Security-Policy needs
+  `'wasm-unsafe-eval'`, and worker pipelines need `blob:` workers. Enable both
+  with `nextHeaders({ wasm: true, workers: true })` — see
+  [Security headers](/docs/guides/security-headers).
+</Callout>

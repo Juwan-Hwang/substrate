@@ -1,0 +1,143 @@
+---
+title: Publishing
+description: The atomic two-phase publish protocol — preview, public-impact assessment, SHA-256 confirmation and in-lock verification.
+---
+
+Publishing is rarely a single edit: it can publish several drafts, change
+links, flip visibility from private to public, and archive old content at
+once. Publishing without seeing the consequences risks exposing data by
+accident. Substrate therefore publishes in two phases.
+
+## Protocol
+
+```text
+Phase A — advisory, outside the transaction
+  1. Build a ChangeSet
+  2. Preflight authorization
+  3. Project the preview state           (PublishDeps.projectPreview)
+  4. Assess the public impact            (PublishDeps.assessPublicImpact)
+  5. The user confirms → SHA-256 fingerprint of the impact
+
+Phase B — binding, inside one atomic transaction
+  6. CAS pre-write (when content-addressed storage is enabled)
+  7. BEGIN
+  8. Lock affected entities (SELECT … FOR UPDATE)
+  9. Re-project the preview and re-assess the impact inside the lock
+ 10. Verify the confirmed fingerprint matches the recomputed one
+ 11. Revalidate authorization inside the lock
+ 12. Write current state and the snapshot reference
+ 13. COMMIT
+```
+
+If anything changed between confirmation and execution, step 10 detects the
+divergence and the transaction rolls back before any write — the result is a
+`preview_mismatch` error.
+
+## What the application implements
+
+`PublishDeps` bundles the application's implementations:
+
+```ts
+export interface PublishDeps {
+  readonly authBundle: AuthorizationBundle;
+  readonly entityResolver: EntityResolver;
+  readonly commitEngine: TransactionalCommitEngine;
+  readonly projectPreview: (changeset: ChangeSet) => Promise<PreviewState>;
+  readonly assessPublicImpact: (preview: PreviewState) => Promise<PublicImpactAssessment>;
+  readonly reprojectAfterLock: (changeset: ChangeSet, tx: Transaction) => Promise<PreviewState>;
+  readonly casPreWrite?: (changeset: ChangeSet) => Promise<readonly string[]>;
+}
+```
+
+<Callout type="info">
+  `projectPreview` and `assessPublicImpact` are **fields you implement**, not
+  functions exported by the platform. The platform exports the helpers
+  `buildPreview()`, `buildImpact()` and `confirmPreview()` to construct their
+  values and the confirmation.
+</Callout>
+
+## Building the preview and confirmation
+
+```ts
+import {
+  buildImpact,
+  buildPreview,
+  confirmPreview,
+  entityRef,
+  type PublishDeps,
+} from '@substrate-platform/contracts';
+
+const deps: PublishDeps = {
+  authBundle,
+  entityResolver,
+  commitEngine,
+  async projectPreview(changeset) {
+    const snapshots = await projectSnapshots(changeset); // your projection
+    return buildPreview(snapshots, JSON.stringify(snapshots));
+  },
+  async assessPublicImpact(preview) {
+    const exposed = preview.entities.filter((s) => s.visibility === 'public').map((s) => s.ref);
+    return buildImpact(exposed.length > 0, exposed, JSON.stringify(exposed));
+  },
+  reprojectAfterLock: (changeset, tx) => projectInTransaction(changeset, tx),
+};
+
+// Phase A — show this to the user before they confirm.
+const preview = await deps.projectPreview(changeset);
+const impact = await deps.assessPublicImpact(preview);
+const confirmation = confirmPreview(preview, impact); // { previewHash, impactHash, confirmedAt }
+```
+
+| Helper                                                                 | Returns                       |
+| ---------------------------------------------------------------------- | ----------------------------- |
+| `buildPreview(snapshots, serializedState)`                             | `PreviewState`                |
+| `buildImpact(becomesPublic, newlyExposed, serializedImpact, modifiedPublic?, removedPublic?)` | `PublicImpactAssessment` |
+| `confirmPreview(preview, impact)`                                      | `PreviewConfirmation`         |
+| `calculateAssessmentFingerprint(impact)` / `hashPublicImpact(impact)`  | 64-char SHA-256 hex           |
+| `hashPreviewState(preview)`                                            | SHA-256 of `serializedState`  |
+
+## Executing
+
+```ts
+import { executePublish, principal } from '@substrate-platform/contracts';
+
+const result = await executePublish(deps, changeset, principal('admin', ['owner']), confirmation, async (tx) => {
+  for (const op of changeset.operations) await tx.write(op);
+  return { published: changeset.operations.length };
+});
+
+if (!result.ok) {
+  // result.error.type: 'preflight_denied' | 'confirmation_required' | 'confirmation_mismatch'
+  //   | 'confirmation_revoked' | 'cas_prewrite_failed' | 'preview_mismatch'
+  //   | 'auth_revalidation_denied' | 'commit_failed'
+}
+```
+
+`executePublish(deps, changeset, principal, confirmation, commitWork)` accepts
+either a `PreviewConfirmation` (checks the impact hash and the preview hash)
+or a recorded `PublishConfirmation` (checks its `assessmentFingerprint`; a
+`revoked` confirmation is refused). Change sets containing a lifecycle
+transition are authorized as `publish`, others as `write`.
+
+On failure after a CAS pre-write, `result.orphanCasObjects` lists the blobs
+left behind for the [garbage collector](/docs/architecture/storage).
+
+## The fingerprint
+
+```ts
+export function calculateAssessmentFingerprint(impact: PublicImpactAssessment): string {
+  const normalized = {
+    becomesPublic: impact.becomesPublic,
+    newlyExposed: [...impact.newlyExposedEntities].map(entityRefKey).sort(),
+    modified: [...(impact.modifiedPublicEntities ?? [])].map(entityRefKey).sort(),
+    removed: [...(impact.removedPublicEntities ?? [])].map(entityRefKey).sort(),
+  };
+  return createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
+}
+```
+
+Entity lists are sorted before hashing, so the fingerprint depends only on
+**what** becomes public, changes or disappears — not on ordering.
+
+`@substrate-platform/db` records attempts and confirmations in the
+`publication_attempts` and `publishing_confirmations` tables.

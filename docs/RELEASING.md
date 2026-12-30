@@ -75,7 +75,7 @@ For each of the 13 published packages (12 `@substrate-platform/*` + 1 `create-su
 
 1. Go to the package page → **Settings** → **Trusted Publishing**
 2. Add a trusted publisher with exactly:
-   - **Repository:** `Juwan-Hwang/substrate`
+   - **Repository:** `<owner>/<repo>` of this repository (from `package.json` → `repository`)
    - **Workflow:** `.github/workflows/publish-npm.yml`
    - **Environment:** (leave blank)
 3. Enable "Publish provenance" for SLSA provenance.

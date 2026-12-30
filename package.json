@@ -7,6 +7,8 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
+    "docs:dev": "turbo run dev --filter=@substrate-platform/docs",
+    "docs:build": "turbo run build --filter=@substrate-platform/docs --concurrency=1",
     "lint": "biome check . && oxlint . && sherif && knip --no-progress",
     "lint:fix": "biome check --write . && oxlint --fix .",
     "test": "turbo run test",
@@ -32,7 +34,8 @@
     "lint:repo": "sherif",
     "prepare": "lefthook install || true",
     "knip": "knip",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "size": "bun run scripts/check-size.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
@@ -59,6 +62,7 @@
     "bun": ">=1.5.0"
   },
   "workspaces": [
+    "apps/*",
     "packages/*",
     "examples/*",
     "crates/wasm/pkg"

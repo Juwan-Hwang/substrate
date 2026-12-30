@@ -1,0 +1,114 @@
+---
+title: '@substrate-platform/i18n'
+description: Zero-dependency, type-safe internationalisation on native Intl — ICU messages, locale negotiation and hreflang.
+---
+
+```bash
+bun add @substrate-platform/i18n
+```
+
+- An ICU MessageFormat subset, compiled once and cached, running entirely on
+  the platform's `Intl` — no runtime dependencies.
+- Message keys checked at compile time against the default locale.
+- Every message's syntax validated eagerly when the catalogue is built.
+- Fallback chains, `missingKeys()` for CI gates, RFC 4647 negotiation and
+  hreflang alternates.
+
+## Entry points
+
+| Import                               | Contents                                                                                           |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `@substrate-platform/i18n`           | `createI18n`, `formatMessage`, `compileMessage`, `MessageSyntaxError`, plus everything in `/negotiate` |
+| `@substrate-platform/i18n/negotiate` | `negotiateLocale`, `localeFromRequest`, `parseAcceptLanguage` (no formatter code)                  |
+
+## `createI18n`
+
+```ts
+import { createI18n } from '@substrate-platform/i18n';
+
+const en = {
+  nav: { home: 'Home' },
+  posts: { count: '{n, plural, =0 {No posts} one {# post} other {# posts}}' },
+} as const;
+
+export const i18n = createI18n({
+  defaultLocale: 'en',
+  messages: { en, ja: { nav: { home: 'ホーム' } } },
+  fallbacks: { ja: ['en'] }, // optional explicit chain
+  timeZone: 'UTC', // optional, for date/time arguments
+});
+
+const t = i18n.translator('ja');
+t('nav.home'); // 'ホーム'
+t('posts.count', { n: 3 }); // falls back to en: '3 posts'
+t.has('nav.home'); // true
+t.locale; // 'ja'
+```
+
+The default locale's catalogue is the source of truth; other locales may be
+partial. Lookups walk the chain **locale → explicit fallbacks → base language
+(`pt-BR` → `pt`) → default locale**. A key missing everywhere returns
+`onMissingKey(key, locale)` if provided, otherwise the key itself.
+
+The returned object also has:
+
+| Member                                  | Returns                                                                                 |
+| --------------------------------------- | --------------------------------------------------------------------------------------- |
+| `locales`                               | Every locale in `messages`                                                              |
+| `defaultLocale`                         | The default locale                                                                      |
+| `translator(locale)`                    | A bound, cheap translator — create one per request                                      |
+| `missingKeys()`                         | Per locale, the default-locale keys that locale does not define itself                  |
+| `alternates(path, { prefixDefault? })`  | hreflang map, e.g. `{ en: '/posts/a', ja: '/ja/posts/a', 'x-default': '/posts/a' }`     |
+
+## Supported ICU syntax
+
+| Syntax                                           | Formatting                                                      |
+| ------------------------------------------------ | --------------------------------------------------------------- |
+| `{name}`                                         | Plain argument (numbers and dates use the locale's default format) |
+| `{n, number}` / `{n, number, percent}`           | `Intl.NumberFormat`; styles `percent`, `integer`, `compact`      |
+| `{d, date}` / `{d, date, long}`                  | `Intl.DateTimeFormat` `dateStyle`: `short`, `medium`, `long`, `full` |
+| `{d, time}` / `{d, time, short}`                 | `Intl.DateTimeFormat` `timeStyle`                                |
+| `{n, plural, =0 {…} one {# item} other {# items}}` | Cardinal plurals, with `=n` exact matches and `offset:`        |
+| `{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}` | Ordinal plurals                                |
+| `{g, select, female {she} male {he} other {they}}` | Select                                                        |
+| `'{'`, `''`                                      | Quoting for literal braces and apostrophes                       |
+
+`plural`, `selectordinal` and `select` require an `other` branch. Invalid
+syntax throws `MessageSyntaxError`.
+
+## `formatMessage`
+
+Format a single message without a catalogue:
+
+```ts
+import { formatMessage } from '@substrate-platform/i18n';
+
+formatMessage('en', '{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}', { n: 22 }); // '22nd'
+formatMessage('de', '{share, number, percent}', { share: 0.25 }); // '25 %'
+```
+
+Signature: `formatMessage(locale, source, values?, options?)` where `options`
+accepts `timeZone` and `onMissingArgument(name)`. Missing arguments render as
+`{name}` by default.
+
+## Negotiation
+
+```ts
+import { localeFromRequest, negotiateLocale } from '@substrate-platform/i18n/negotiate';
+
+negotiateLocale(['pt-BR', 'en'], ['en', 'pt'], 'en'); // 'pt'
+
+const { locale, source } = localeFromRequest(request, {
+  locales: ['en', 'ja'],
+  defaultLocale: 'en',
+  cookie: 'locale', // default; false to disable
+  pathPrefix: true, // default; reads /ja/... as the locale
+});
+// source: 'path' | 'cookie' | 'header' | 'default'
+```
+
+`localeFromRequest` works with any standard `Request` — Next.js middleware,
+Cloudflare Workers or Bun. It checks the path prefix, then the cookie, then
+`Accept-Language`, then falls back to the default.
+
+See the [i18n guide](/docs/guides/i18n) for wiring it into a Next.js app.

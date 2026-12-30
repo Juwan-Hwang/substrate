@@ -22,6 +22,7 @@ If a publication transaction fails after CAS pre-writing, the uncommitted CAS bl
 
 ```ts
 export interface GarbageCollector {
-  collectOrphans(thresholdMs: number): Promise<GarbageCollectionResult>;
+  /** Run a GC sweep; returns the number of orphaned CAS objects removed. */
+  sweep(): Promise<GarbageCollectionResult>;
 }
 ```

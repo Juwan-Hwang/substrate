@@ -1,0 +1,126 @@
+---
+title: Internationalisation
+description: Add locale-prefixed routing, ICU messages and hreflang alternates to a Next.js site with @substrate-platform/i18n.
+---
+
+This guide wires `@substrate-platform/i18n` into the Next.js App Router with
+the default locale served unprefixed (`/posts/a`) and other locales under a
+prefix (`/ja/posts/a`).
+
+## 1. Define the catalogue
+
+```ts title="src/i18n.ts"
+import { createI18n } from '@substrate-platform/i18n';
+
+const en = {
+  nav: { home: 'Home', archive: 'Archive' },
+  posts: { count: '{n, plural, =0 {No posts} one {# post} other {# posts}}' },
+  published: 'Published {date, date, long}',
+} as const;
+
+export const i18n = createI18n({
+  defaultLocale: 'en',
+  messages: {
+    en,
+    ja: { nav: { home: 'ホーム' }, posts: { count: '{n, plural, other {#件の投稿}}' } },
+  },
+  timeZone: 'UTC',
+});
+
+export type Locale = (typeof i18n.locales)[number];
+```
+
+Keys are type-checked against `en`; `ja` may be partial and falls back to
+`en`. Invalid ICU syntax throws `MessageSyntaxError` as soon as this module
+loads.
+
+## 2. Resolve the locale per request
+
+Use the lightweight `/negotiate` subpath in the request proxy so no formatter code
+ships there:
+
+```ts title="src/proxy.ts"
+import { localeFromRequest } from '@substrate-platform/i18n/negotiate';
+import { NextResponse, type NextRequest } from 'next/server';
+
+const locales = ['en', 'ja'] as const;
+
+export function proxy(request: NextRequest) {
+  const { locale, source } = localeFromRequest(request, { locales, defaultLocale: 'en' });
+  if (source === 'path') return NextResponse.next();
+
+  const url = request.nextUrl.clone();
+  url.pathname = `/${locale}${url.pathname === '/' ? '' : url.pathname}`;
+
+  // A non-default preference (cookie or Accept-Language) goes to the prefixed URL.
+  if (locale !== 'en') return NextResponse.redirect(url);
+  // The default locale stays unprefixed in the address bar, served from app/[locale].
+  return NextResponse.rewrite(url);
+}
+
+export const config = { matcher: ['/((?!api|_next|.*\\..*).*)'] };
+```
+
+On Next.js 15 and earlier the file is `middleware.ts` and the function is
+named `middleware`; `localeFromRequest` accepts any standard `Request`, so the
+same code also runs in a Worker or `Bun.serve`.
+
+Resolution order is **path prefix → `locale` cookie → `Accept-Language` →
+default**. Set the cookie when the user picks a language explicitly.
+
+## 3. Translate in server components
+
+```tsx title="src/app/[locale]/page.tsx"
+import { i18n, type Locale } from '@/i18n';
+
+export default async function Home({ params }: { params: Promise<{ locale: Locale }> }) {
+  const t = i18n.translator((await params).locale);
+  return (
+    <>
+      <h1>{t('nav.home')}</h1>
+      <p>{t('posts.count', { n: 3 })}</p>
+      <p>{t('published', { date: new Date() })}</p>
+    </>
+  );
+}
+```
+
+Translators are cheap — create one per request.
+
+## 4. hreflang alternates
+
+```ts
+i18n.alternates('/posts/a');
+// { en: '/posts/a', ja: '/ja/posts/a', 'x-default': '/posts/a' }
+
+i18n.alternates('/posts/a', { prefixDefault: true });
+// { en: '/en/posts/a', ja: '/ja/posts/a', 'x-default': '/en/posts/a' }
+```
+
+Feed them to the sitemap and to page metadata:
+
+```ts title="src/app/sitemap.ts"
+import { createSitemap } from '@substrate-platform/site/seo';
+import { i18n } from '@/i18n';
+import { posts } from '@/lib/posts';
+
+export default function sitemap() {
+  return createSitemap(
+    'https://example.com',
+    posts.map((p) => ({ path: `/posts/${p.slug}`, alternates: i18n.alternates(`/posts/${p.slug}`) })),
+  );
+}
+```
+
+## 5. Gate missing translations in CI
+
+```ts title="scripts/check-i18n.ts"
+import { i18n } from '../src/i18n';
+
+const missing = Object.entries(i18n.missingKeys()).filter(([, keys]) => keys.length > 0);
+for (const [locale, keys] of missing) console.error(`${locale}: ${keys.join(', ')}`);
+process.exit(missing.length ? 1 : 0);
+```
+
+`missingKeys()` reports, per locale, the default-locale keys that locale does
+not define itself (fallbacks are not counted as translations).

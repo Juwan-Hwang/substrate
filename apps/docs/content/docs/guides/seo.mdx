@@ -1,0 +1,110 @@
+---
+title: SEO
+description: Generate sitemaps and robots rules, opt out of AI training crawlers, and embed JSON-LD safely.
+---
+
+`@substrate-platform/site/seo` provides framework-agnostic builders whose
+output matches Next.js' `MetadataRoute` shapes, so they drop straight into
+`app/sitemap.ts` and `app/robots.ts`.
+
+## Sitemap
+
+```ts title="src/app/sitemap.ts"
+import { createSitemap } from '@substrate-platform/site/seo';
+import type { MetadataRoute } from 'next';
+import { posts } from '@/lib/posts';
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  return createSitemap('https://example.com', [
+    { path: '/', changeFrequency: 'weekly', priority: 1 },
+    ...posts.map((post) => ({
+      path: `/posts/${post.slug}`,
+      lastModified: post.updatedAt,
+      priority: 0.8,
+      alternates: { ja: `/ja/posts/${post.slug}` },
+    })),
+  ]);
+}
+```
+
+`createSitemap(origin, entries)`:
+
+- resolves each `path` against `origin` and **throws** if it lands on another origin;
+- drops duplicate URLs;
+- clamps `priority` to 0–1;
+- turns `alternates` into absolute `alternates.languages` hreflang entries.
+
+Pair it with `i18n.alternates(path)` from `@substrate-platform/i18n` to
+generate the alternates for every locale — see
+[Internationalisation](/docs/guides/i18n).
+
+## Robots
+
+```ts title="src/app/robots.ts"
+import { createRobots } from '@substrate-platform/site/seo';
+import type { MetadataRoute } from 'next';
+
+export default function robots(): MetadataRoute.Robots {
+  return createRobots('https://example.com', {
+    disallow: ['/api/', '/console/'],
+    blockAiTraining: true,
+  });
+}
+```
+
+| Option            | Default            | Effect                                                     |
+| ----------------- | ------------------ | ---------------------------------------------------------- |
+| `disallow`        | —                  | Paths hidden from all crawlers                             |
+| `blockAiTraining` | `false`            | Adds a `Disallow: /` rule for `AI_TRAINING_CRAWLERS` while staying in search |
+| `rules`           | —                  | Extra rules appended after the defaults                    |
+| `sitemaps`        | `['/sitemap.xml']` | Sitemap paths; pass `[]` to omit                           |
+
+`AI_TRAINING_CRAWLERS` lists `GPTBot`, `Google-Extended`, `ClaudeBot`,
+`anthropic-ai`, `CCBot`, `Applebot-Extended`, `Bytespider`,
+`Meta-ExternalAgent`, `PerplexityBot` and `Amazonbot`.
+
+## Metadata
+
+`createMetadata({ name, url, description?, locale? })` from
+`@substrate-platform/site/metadata` sets the title template, `metadataBase`,
+Open Graph and Twitter defaults for the root layout. Per-page metadata then
+only needs a `title`, `description` and `alternates.canonical`.
+
+## Structured data (JSON-LD)
+
+```tsx title="src/app/posts/[slug]/page.tsx"
+import { articleJsonLd, serializeJsonLd } from '@substrate-platform/site/seo';
+
+export default async function Post({ params }: { params: Promise<{ slug: string }> }) {
+  const post = await getPost((await params).slug);
+  const jsonLd = articleJsonLd({
+    headline: post.title,
+    url: `https://example.com/posts/${post.slug}`,
+    datePublished: post.date,
+    author: { name: 'Alice', url: 'https://example.com' },
+    keywords: post.tags,
+  });
+
+  return (
+    <article>
+      <script
+        type="application/ld+json"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: escaped by serializeJsonLd
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+      />
+      {/* … */}
+    </article>
+  );
+}
+```
+
+Builders: `websiteJsonLd` (with an optional sitelinks `searchUrl`),
+`personJsonLd` (with `sameAs` profile links), `articleJsonLd` (a
+`BlogPosting`; headlines are truncated to 110 characters) and
+`breadcrumbJsonLd`.
+
+<Callout type="warn">
+  Always render JSON-LD through `serializeJsonLd()`. It escapes `<`, `>`, `&`
+  and the U+2028 / U+2029 line separators so user content can never close the
+  script element.
+</Callout>

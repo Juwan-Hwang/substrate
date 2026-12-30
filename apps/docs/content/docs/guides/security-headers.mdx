@@ -1,0 +1,100 @@
+---
+title: Security headers
+description: Apply a strict Content-Security-Policy and hardening headers from @substrate-platform/site/security.
+---
+
+`@substrate-platform/site/security` is one audited source of truth for the
+Content-Security-Policy and the other hardening headers, instead of a
+hand-copied block in every `next.config.ts`. The defaults are verified by the
+E2E suite: pages hydrate with zero CSP violations.
+
+## Next.js
+
+```ts title="next.config.ts"
+import { nextHeaders } from '@substrate-platform/site/security';
+import type { NextConfig } from 'next';
+
+const nextConfig: NextConfig = {
+  headers: () => nextHeaders({ dev: process.env.NODE_ENV !== 'production' }),
+};
+
+export default nextConfig;
+```
+
+`nextHeaders()` applies the headers to every route (`source: '/(.*)'`).
+
+## Other frameworks
+
+`createSecurityHeaders(options)` returns plain `{ key, value }` pairs, and
+`buildCsp(options)` returns just the policy string:
+
+```ts
+import { createSecurityHeaders } from '@substrate-platform/site/security';
+
+const headers = new Headers(createSecurityHeaders().map(({ key, value }) => [key, value]));
+```
+
+## What you get
+
+| Header                          | Value                                                         |
+| ------------------------------- | ------------------------------------------------------------- |
+| `Content-Security-Policy`       | See below (`-Report-Only` with `reportOnly: true`)            |
+| `Strict-Transport-Security`     | `max-age=63072000; includeSubDomains; preload` (not in `dev`) |
+| `X-Content-Type-Options`        | `nosniff`                                                     |
+| `X-Frame-Options`               | `DENY`                                                        |
+| `Referrer-Policy`               | `strict-origin-when-cross-origin`                             |
+| `Permissions-Policy`            | `camera=(), microphone=(), geolocation=(), browsing-topics=(), interest-cohort=()` |
+| `Cross-Origin-Opener-Policy`    | `same-origin`                                                 |
+| `Cross-Origin-Resource-Policy`  | `same-origin`                                                 |
+| `Origin-Agent-Cluster`          | `?1`                                                          |
+| `X-DNS-Prefetch-Control`        | `on`                                                          |
+| `Cross-Origin-Embedder-Policy`  | `require-corp` (only with `crossOriginIsolated: true`)        |
+
+Default CSP directives:
+
+```text
+default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline';
+img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:;
+frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';
+upgrade-insecure-requests
+```
+
+<Callout type="info">
+  The script policy deliberately avoids `'strict-dynamic'`: without
+  per-request nonces it blocks Next.js' inline bootstrap scripts and breaks
+  hydration. `blob:` in `script-src` allows the CSS Paint Worklets registered
+  by `@substrate-platform/ui`.
+</Callout>
+
+## Options
+
+| Option                | Effect                                                                    |
+| --------------------- | ------------------------------------------------------------------------- |
+| `dev`                 | Adds `'unsafe-eval'` (React Refresh), drops HSTS and `upgrade-insecure-requests` |
+| `extend`              | Appends sources to directives, e.g. an analytics origin                   |
+| `override`            | Replaces directives entirely                                              |
+| `wasm`                | Adds `'wasm-unsafe-eval'` to `script-src`                                 |
+| `workers`             | Adds `worker-src 'self' blob:`                                            |
+| `crossOriginIsolated` | Adds COEP `require-corp` (needed for `SharedArrayBuffer` / WASM threads)  |
+| `hsts`                | `false`, or `{ maxAge?, includeSubDomains?, preload? }`                   |
+| `reportOnly`          | Sends `Content-Security-Policy-Report-Only` for safe rollouts             |
+
+```ts
+nextHeaders({
+  dev: process.env.NODE_ENV !== 'production',
+  wasm: true, // graphics preset: load the WASM layout engine
+  workers: true, // OffscreenCanvas / Web Worker pipelines
+  extend: {
+    'connect-src': ['https://plausible.io'],
+    'report-to': ['csp'],
+  },
+});
+```
+
+Sources are de-duplicated while keeping their order. Directives without
+values (like `upgrade-insecure-requests`) are set with `true`.
+
+<Callout type="warn">
+  With `crossOriginIsolated`, every cross-origin subresource must opt in via
+  CORP or CORS, or it will be blocked.
+</Callout>

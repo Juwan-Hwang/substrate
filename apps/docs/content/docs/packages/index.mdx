@@ -1,0 +1,51 @@
+---
+title: Overview
+description: Every Substrate package, what it does and where it sits in the dependency layers.
+---
+
+Substrate is split into small packages so a site pays only for what it uses.
+Platform packages depend only on lower layers and never on an application.
+Packages are published in this layer order so that every dependency resolves
+as soon as its dependents appear on npm.
+
+| Package                                                     | Layer | Purpose                                                                        | Internal deps                         |
+| ----------------------------------------------------------- | ----- | ------------------------------------------------------------------------------ | ------------------------------------- |
+| [`@substrate-platform/contracts`](/docs/packages/contracts) | 0     | Type contracts, Zod schemas, lifecycle engine, publish protocol, authorization | —                                     |
+| [`@substrate-platform/config`](/docs/packages/config)       | 0     | Feature manifest, presets, typed environment validation                        | —                                     |
+| [`@substrate-platform/tokens`](/docs/packages/tokens)       | 0     | Design tokens compiled to CSS variables (Style Dictionary)                     | —                                     |
+| [`@substrate-platform/i18n`](/docs/packages/i18n)           | 0     | Type-safe ICU messages, locale negotiation, hreflang                           | —                                     |
+| [`@substrate-platform/wasm`](/docs/packages/wasm)           | 1     | Rust → WASM graph layout and content parsing                                   | —                                     |
+| [`@substrate-platform/ui`](/docs/packages/ui)               | 2     | Accessible React components and component styles                               | tokens                                |
+| [`@substrate-platform/content`](/docs/packages/content)     | 2     | Orama search index, Fumadocs helpers, RSS / Atom / JSON Feed                   | contracts                             |
+| [`@substrate-platform/db`](/docs/packages/db)               | 2     | PostgreSQL + Drizzle platform tables, transactions, Turso read replica         | —                                     |
+| [`@substrate-platform/observability`](/docs/packages/observability) | 2 | Structured logs, health checks, Web Vitals, OpenTelemetry                 | —                                     |
+| [`@substrate-platform/auth`](/docs/packages/auth)           | 2     | Admin identity, signed sessions, passkeys, route guards                        | contracts                             |
+| [`@substrate-platform/edge`](/docs/packages/edge)           | 3     | Cloudflare Workers app factory (Hono), Redis, Turnstile                        | —                                     |
+| [`@substrate-platform/ai`](/docs/packages/ai)               | 3     | Vercel AI SDK wrappers, hybrid retrieval, Langfuse, on-device models           | —                                     |
+| [`@substrate-platform/site`](/docs/packages/site)           | 3     | Next.js site shell, metadata, security headers, SEO                            | config, contracts, observability, ui  |
+| [`@substrate-platform/graphics`](/docs/packages/graphics)   | 3     | WebGPU / R3F rendering and force-directed graph layout                         | wasm                                  |
+| [`create-substrate-site`](/docs/packages/create-substrate-site) | 4 | Scaffolding CLI                                                              | — (resolves packages at install time) |
+
+<Callout type="info">
+  All `@substrate-platform/*` packages form a Changesets `fixed` group: when
+  any of them is released, every package in the group is released at the same
+  version. `create-substrate-site` is versioned independently.
+</Callout>
+
+## Dependency direction
+
+```text
+Application → Platform → External
+Platform ↛ Application
+```
+
+No file under `packages/*/src` may import from `examples/` or from a forbidden
+application namespace. See [Boundaries](/docs/architecture/boundaries) for how
+this is enforced.
+
+## Subpath exports
+
+Many packages split optional or heavy code into subpaths so the root entry
+stays small. For example, `@substrate-platform/contracts/trpc` pulls in tRPC
+only when imported, and `@substrate-platform/observability/health` imports
+nothing from OpenTelemetry. Each package page lists its entry points.

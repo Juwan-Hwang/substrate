@@ -1,0 +1,21 @@
+{
+  "title": "Packages",
+  "pages": [
+    "index",
+    "contracts",
+    "config",
+    "tokens",
+    "i18n",
+    "auth",
+    "ui",
+    "content",
+    "db",
+    "observability",
+    "edge",
+    "ai",
+    "site",
+    "graphics",
+    "wasm",
+    "create-substrate-site"
+  ]
+}

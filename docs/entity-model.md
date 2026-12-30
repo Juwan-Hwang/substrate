@@ -27,8 +27,8 @@ export interface EntitySnapshot {
   readonly lifecycleState: string;
   readonly visibility: string;
   readonly ownerId: string | null;
-  readonly updatedAt: number;
-  readonly metadata?: Record<string, unknown>;
+  readonly updatedAt: number; // epoch ms
+  readonly deletedAt: number | null; // soft-delete timestamp
 }
 ```
 
@@ -40,8 +40,10 @@ Substrate manages entity relationships through **undirected associations**:
 
 ```ts
 export interface Association {
-  readonly a: EntityRef;
-  readonly b: EntityRef;
+  readonly id: string; // internal UUID, never federated
+  readonly entityA: EntityRef;
+  readonly entityB: EntityRef;
+  readonly createdAt: number; // epoch ms
 }
 ```
 

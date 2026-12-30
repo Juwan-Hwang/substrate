@@ -1,0 +1,94 @@
+---
+title: Quick start
+description: Scaffold a new Substrate site with create-substrate-site.
+---
+
+The fastest way to start is the `create-substrate-site` CLI. It copies the
+`northstar` consumer template — a fictional site that exercises the whole
+public platform API — and rewrites its identity, feature preset, content model
+and theme to match your answers.
+
+## Scaffold
+
+Requires Bun `>= 1.5.0` or Node.js `>= 22.0.0`.
+
+```bash
+bunx create-substrate-site my-site --preset minimal
+cd my-site
+bun install
+bun dev
+```
+
+`npx create-substrate-site my-site` works the same way. Open
+`http://localhost:3000`.
+
+Run the CLI without a name or a `--preset` and it prompts interactively for
+the site name, preset, content model, author and URL (and the release channel
+when generating a standalone project).
+
+## Flags
+
+| Flag                      | Default              | Description                                                      |
+| ------------------------- | -------------------- | ---------------------------------------------------------------- |
+| `<name>` (positional)     | `my-site`            | Site name; slugified into the directory and package name.        |
+| `--preset <name>`         | `minimal`            | `minimal`, `graphics`, `ai-archive`, `realtime` or `reference`.  |
+| `--content-model <name>`  | `generic`            | `generic`, `article` or `none`.                                  |
+| `--author <name>`         | `Anonymous`          | Written into `package.json`.                                     |
+| `--url <url>`             | `https://<slug>.com` | Canonical site URL.                                              |
+| `--channel <name>`        | `canary`             | npm dist-tag for `@substrate-platform/*`: `canary` or `latest`.  |
+| `--version <ver>`         | —                    | Pin a platform version (written as `^<ver>`); overrides `--channel`. |
+| `--standalone`            | off                  | Force npm dependencies even when run inside the monorepo.        |
+| `--help`, `-h`            | —                    | Print usage.                                                     |
+
+Non-interactive mode kicks in as soon as both a name and `--preset` are given.
+
+## Presets and the feature manifest
+
+Each preset maps to a manifest exported by `@substrate-platform/config`:
+
+| Preset       | Manifest               | What it enables                                       |
+| ------------ | ---------------------- | ----------------------------------------------------- |
+| `minimal`    | `minimalSiteFeatures`  | Pure static content site — no backend, no database    |
+| `graphics`   | `graphicsLabFeatures`  | WebGPU / WASM / R3F interactive graphics              |
+| `ai-archive` | `aiArchiveFeatures`    | RAG, hybrid search and chat over PostgreSQL           |
+| `realtime`   | `realtimeRoomFeatures` | Realtime collaboration via Cloudflare Durable Objects |
+| `reference`  | `referenceFeatures`    | Every capability enabled                              |
+
+The preset is written into `src/instrumentation.ts`. You can switch presets or
+replace them with your own manifest at any time — see
+[Environment variables](/docs/guides/environment-variables) for how features
+map to required configuration.
+
+## Standalone vs monorepo mode
+
+- **Standalone** (the default outside the monorepo): the site is created in
+  `./<slug>` and `@substrate-platform/*` dependencies point at the selected
+  dist-tag or pinned version.
+- **Monorepo** (when run from a Substrate checkout, e.g. `bun create-site`):
+  the site is created in `examples/<slug>` with `workspace:*` dependencies.
+
+## What gets generated
+
+- `package.json` with your slug, author and platform dependency ranges
+- Branding rewritten from the template (name, monogram, URL host, a neutral accent colour)
+- The template's content collection renamed to your content model's noun (`articles` for `article`, `content` otherwise)
+- `tsconfig.json` rewritten for standalone use (no monorepo path aliases)
+- `.env.example` listing the platform's environment contract
+- A `README.md` for the new site
+
+<Callout type="info">
+  The CLI has zero runtime dependencies and can also be used programmatically:
+  `scaffoldSite()` is exported from the package root. See
+  [create-substrate-site](/docs/packages/create-substrate-site).
+</Callout>
+
+## Next steps
+
+<Cards>
+  <Card title="Installation" href="/docs/getting-started/installation">
+    Add Substrate packages to an existing Next.js app.
+  </Card>
+  <Card title="Project structure" href="/docs/getting-started/project-structure">
+    A file-by-file tour of a scaffolded site.
+  </Card>
+</Cards>

@@ -1,0 +1,143 @@
+---
+title: Observability
+description: Wire health checks, Core Web Vitals, structured logs and OpenTelemetry into a Next.js App Router site.
+---
+
+All of this comes from `@substrate-platform/observability`. Every piece works
+on its own; together they put traces, logs, metrics and real-user Web Vitals
+into one OpenTelemetry backend.
+
+## 1. Start OpenTelemetry
+
+`registerInstrumentation()` from `@substrate-platform/site` starts the OTel
+Node SDK when `OTEL_EXPORTER_OTLP_ENDPOINT` is set and the runtime is Node.js:
+
+```ts title="src/instrumentation.ts"
+import { registerInstrumentation } from '@substrate-platform/site/instrumentation';
+
+export const register = registerInstrumentation({
+  featurePreset: 'minimal',
+  serviceName: 'my-site',
+  traceSampleRate: 0.1,
+});
+```
+
+```bash title=".env"
+OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp.example.com/otlp
+OTEL_EXPORTER_OTLP_HEADERS=Authorization=Basic%20abc123
+```
+
+Traces, metrics and logs are exported over OTLP/HTTP to
+`<endpoint>/v1/traces`, `/v1/metrics` and `/v1/logs`. To call the SDK
+directly instead, use `startOTEL({ endpoint, headers, serviceName, traceSampleRate })`
+from `@substrate-platform/observability/otel`.
+
+## 2. Health endpoint
+
+```ts title="src/app/api/health/route.ts"
+import { createHealthHandler } from '@substrate-platform/observability/health';
+import { db } from '@/lib/db';
+import { redis } from '@/lib/redis';
+
+export const dynamic = 'force-dynamic';
+
+const handler = createHealthHandler({
+  serviceId: 'my-site',
+  version: process.env.npm_package_version,
+  checks: {
+    database: () => db.execute('select 1'),
+    cache: { run: () => redis.ping(), critical: false, timeoutMs: 500 },
+  },
+});
+
+export const GET = handler;
+export const HEAD = handler;
+```
+
+Point probes at it:
+
+| Probe     | URL                        | Runs checks | Status codes                                  |
+| --------- | -------------------------- | ----------- | --------------------------------------------- |
+| Liveness  | `/api/health?probe=live`   | No          | `200`                                         |
+| Readiness | `/api/health`              | Yes         | `200` pass / warn, `503` when a critical check fails |
+
+Responses are `application/health+json` with `cache-control: no-store`:
+
+```json
+{
+  "status": "pass",
+  "version": "1.4.0",
+  "serviceId": "my-site",
+  "checks": {
+    "database": [{ "status": "pass", "observedValue": 3, "observedUnit": "ms", "time": "2026-01-01T00:00:00.000Z" }]
+  }
+}
+```
+
+<Callout type="info">
+  `force-dynamic` keeps Next.js from prerendering the route at build time.
+  Check failures report only `check failed` (or the timeout), never stack
+  traces or connection strings.
+</Callout>
+
+## 3. Core Web Vitals
+
+Collect vitals in the browser and record them as OTel histograms on the
+server.
+
+```tsx title="src/app/web-vitals.tsx"
+'use client';
+
+import { reportWebVital } from '@substrate-platform/observability/vitals';
+import { useReportWebVitals } from 'next/web-vitals';
+
+export function WebVitals() {
+  useReportWebVitals(reportWebVital);
+  return null;
+}
+```
+
+Render `<WebVitals />` once in the root layout. Then add the receiving route:
+
+```ts title="src/app/api/vitals/route.ts"
+import { createVitalsHandler } from '@substrate-platform/observability/vitals';
+
+export const POST = createVitalsHandler({
+  maxBatch: 50,
+  normalizeRoute: (route) => route.replace(/^\/posts\/[^/]+/, '/posts/:slug'),
+});
+```
+
+`reportWebVital` posts to `/api/vitals` (use `createVitalsReporter('/other')`
+for a different endpoint), batching for five seconds and flushing with
+`navigator.sendBeacon` when the page is hidden. The handler records
+`web_vitals.lcp`, `web_vitals.inp`, `web_vitals.cls`, `web_vitals.fcp`,
+`web_vitals.ttfb` and `web_vitals.fid`, tagged with `http.route` and
+`web_vitals.rating`.
+
+<Callout type="warn">
+  Keep route cardinality bounded. The default normaliser collapses numeric and
+  UUID segments to `:id`; slug-based routes need your own `normalizeRoute`.
+</Callout>
+
+## 4. Structured logs
+
+```ts title="src/lib/log.ts"
+import { createLogger } from '@substrate-platform/observability/logger';
+
+export const log = createLogger('web', { base: { service: 'my-site' } });
+```
+
+```ts
+log.child({ requestId }).warn('slow query', { ms: 812 });
+```
+
+In production each entry is one JSON line, with `trace_id` and `span_id` of
+the active span, so your log backend can jump straight to the trace. Set the
+level with `LOG_LEVEL`.
+
+## 5. Optional vendors
+
+Install `@sentry/nextjs` or `posthog-node` only if you use them, then call
+`initSentry({ dsn, environment })` or `createPostHog({ apiKey })`. Both load
+their SDK lazily.

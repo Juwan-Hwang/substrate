@@ -1,0 +1,54 @@
+---
+title: '@substrate-platform/edge'
+description: A Cloudflare Workers app factory on Hono, with Redis caching, rate limiting, Turnstile and Durable Objects.
+---
+
+```bash
+bun add @substrate-platform/edge
+```
+
+The edge package provides infrastructure for an optional Cloudflare Worker
+(the `edge` feature). Application routes — search, AI, queue consumers — are
+added by your application on top of the base app.
+
+## App factory
+
+```ts title="worker/index.ts"
+import { createEdgeApp, rateLimit, createRedis } from '@substrate-platform/edge';
+
+const app = createEdgeApp(); // CORS restricted to ALLOWED_ORIGINS + GET /health
+
+app.get('/api/hello', async (c) => {
+  const redis = createRedis({ url: c.env.UPSTASH_REDIS_URL, token: c.env.UPSTASH_REDIS_TOKEN });
+  const ip = c.req.header('cf-connecting-ip') ?? 'unknown';
+  const limit = await rateLimit(redis, ip, { limit: 30, window: 60 });
+  if (!limit.success) return c.json({ error: 'rate_limited' }, 429);
+  return c.json({ ok: true, remaining: limit.remaining });
+});
+
+export default app;
+```
+
+`createEdgeApp()` returns a `Hono<{ Bindings: Env }>`. CORS allows the
+comma-separated `ALLOWED_ORIGINS` (falling back to `http://localhost:3000`),
+methods `GET`, `POST`, `OPTIONS`, and credentials.
+
+## Exports
+
+| Export                                        | Purpose                                                                  |
+| --------------------------------------------- | ------------------------------------------------------------------------ |
+| `Env`                                         | Worker bindings: `DB`, `R2`, `QUEUE`, `DO`, `HYPERDRIVE`, `AI`, `REDIS`, secrets, `ALLOWED_ORIGINS` |
+| `createDb(hyperdrive)`                        | Drizzle client over Hyperdrive connection pooling                        |
+| `getAllowedOrigins(env)`                      | Parse `ALLOWED_ORIGINS`                                                  |
+| `createRedis({ url, token })`                 | Upstash Redis client                                                     |
+| `rateLimit(redis, id, { limit, window })`     | Sliding-window limiter on sorted sets → `{ success, limit, remaining, reset }` |
+| `cacheGet`, `cacheSet(redis, key, value, ttl)`, `cacheInvalidate` | JSON cache helpers                                   |
+| `verifyTurnstile`, `turnstileMiddleware(config)` | Cloudflare Turnstile verification; fails closed on timeout (default 5 s) |
+| `createEdgeLogger(component)`                 | Structured logger for Workers                                            |
+| `ExperimentDO`                                | Durable Object class for realtime state                                  |
+
+`TurnstileConfig` accepts `secretKey`, `siteKey?`, `expectedHostname?`,
+`expectedAction?` and `timeoutMs?`.
+
+Validate the Worker's bindings with `defineEnv(manifest, { source: env })`
+from `@substrate-platform/config/env`.

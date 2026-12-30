@@ -1,0 +1,14 @@
+{
+  "title": "Guides",
+  "pages": [
+    "index",
+    "environment-variables",
+    "security-headers",
+    "seo",
+    "i18n",
+    "observability",
+    "bundle-budgets",
+    "deploying",
+    "releasing"
+  ]
+}

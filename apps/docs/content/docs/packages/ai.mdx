@@ -1,0 +1,70 @@
+---
+title: '@substrate-platform/ai'
+description: Provider-agnostic text and object generation on the Vercel AI SDK, hybrid retrieval for RAG, Langfuse tracing and on-device models.
+---
+
+```bash
+bun add @substrate-platform/ai
+```
+
+Used by the `ai` feature (the `ai-archive` preset). The `ai` feature requires
+`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`.
+
+## Providers
+
+```ts
+import { createAI, generateText, streamText } from '@substrate-platform/ai';
+
+const ai = createAI({
+  defaultProvider: 'anthropic',
+  anthropic: { apiKey: env.ANTHROPIC_API_KEY },
+  openai: { apiKey: env.OPENAI_API_KEY },
+});
+
+const result = streamText(ai, {
+  model: 'claude-sonnet-4-5',
+  system: 'Answer from the archive only.',
+  messages: [{ role: 'user', content: 'What did I write about WebGPU?' }],
+  temperature: 0.2,
+});
+```
+
+`AIConfig` supports `openai`, `anthropic`, `google`, `workersAI`
+(`accountId`, `apiToken`), any OpenAI-compatible `customProviders`
+(`baseURL`, `apiKey?`) and `langfuse`. Each call may override the provider
+with `provider`.
+
+| Function                                        | Purpose                                                 |
+| ----------------------------------------------- | ------------------------------------------------------- |
+| `streamText(ai, options, langfuse?)`            | Streaming completion                                    |
+| `generateText(ai, options, langfuse?)`          | Single completion                                       |
+| `generateObject(ai, { schema, … }, langfuse?)`  | Structured output validated against a Zod schema        |
+| `resolveModel(ai, modelId, provider?)`          | Resolve a model handle from the config                  |
+| `providerAdapter(config)`, `createWorkersAIProvider(accountId, token)` | Lower-level provider access      |
+
+## Retrieval (RAG)
+
+- `hybridRetrieval(params, config)` fuses PostgreSQL full-text search and
+  pgvector similarity (default weights 0.4 / 0.6). Your application supplies
+  the `db` query function, an optional `embed` function, and its own
+  `searchTable` names — the platform hardcodes no tables.
+- `rrf(lists, k = 60)` — Reciprocal Rank Fusion with optional per-list weights.
+- `rerank(query, results, rerankerFn?, getText?)` — reorder with a cross-encoder.
+
+Each `RetrievalResult` carries a `source` (`hybrid`, `fts` or `vector`) and a
+`citation` for transparent answers.
+
+## Tracing
+
+`createLangfuse({ publicKey, secretKey, baseURL?, flushAt? })` returns a
+client with `trace`, `flush` and `shutdown`; pass it as the last argument of
+the generation functions, or wrap any function with
+`traceGeneration(client, name, model, fn)`.
+
+## On-device models
+
+- `createTransformers(config?)` — Transformers.js `embed`, `embedBatch`,
+  `rerank` and `classify`.
+- `createWebLLM({ model, options? })` — in-browser LLM chat via WebLLM.
+
+Both load their libraries lazily on first use.

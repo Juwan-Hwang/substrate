@@ -1,0 +1,12 @@
+{
+  "title": "Architecture",
+  "pages": [
+    "index",
+    "boundaries",
+    "entity-model",
+    "lifecycle",
+    "authorization",
+    "storage",
+    "publishing"
+  ]
+}

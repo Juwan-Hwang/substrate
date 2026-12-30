@@ -1,0 +1,97 @@
+---
+title: Environment variables
+description: Fail fast at startup with a typed, feature-aware environment object.
+---
+
+Substrate derives the required environment from your **feature manifest**:
+enable a feature and its variables become required; leave it off and they are
+ignored. `defineEnv()` from `@substrate-platform/config/env` turns that into a
+frozen, typed object and throws one error listing every problem — instead of
+crashing later on the first `undefined`.
+
+## Feature → variables
+
+When a requirement lists alternatives, any one of them satisfies it; the
+value is exposed under the first name.
+
+| Feature         | Required variables                                                            |
+| --------------- | ----------------------------------------------------------------------------- |
+| `auth`          | `AUTH_SECRET` (at least 32 characters), `DATABASE_URL` (URL)                  |
+| `ai`            | `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`                                       |
+| `observability` | `OTEL_EXPORTER_OTLP_ENDPOINT` (URL), `SENTRY_DSN` (URL)                       |
+| `edgeReadModel` | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`                                      |
+| `edge`          | `CLOUDFLARE_API_TOKEN` or `CF_API_TOKEN`; `CLOUDFLARE_ACCOUNT_ID` or `CF_ACCOUNT_ID` |
+| `rateLimit`     | `UPSTASH_REDIS_URL` (URL), `UPSTASH_REDIS_TOKEN`                              |
+| `turnstile`     | `TURNSTILE_SECRET` or `TURNSTILE_SECRET_KEY`; `TURNSTILE_SITE_KEY` or `NEXT_PUBLIC_TURNSTILE_SITE_KEY` |
+| `storage`       | `R2_BUCKET_ID` or `CF_R2_BUCKET_ID`                                           |
+| `queue`         | `CF_QUEUE_NAME` or `QUEUE_NAME`                                               |
+| `realtime`      | `CF_DO_NAMESPACE` or `DURABLE_OBJECT_NAMESPACE`                               |
+
+This table is exported as `FEATURE_ENV_REQUIREMENTS` and is the single source
+of truth for every validation helper.
+
+## Define your environment
+
+Create one module and import it everywhere instead of reading `process.env`:
+
+```ts title="src/env.ts"
+import { featureManifestSchema } from '@substrate-platform/config';
+import { defineEnv } from '@substrate-platform/config/env';
+import { z } from 'zod';
+
+export const features = featureManifestSchema.parse({ auth: true, search: 'static' });
+
+export const env = defineEnv(features, {
+  extend: {
+    NEXT_PUBLIC_SITE_URL: z.url(),
+    AUTH_SESSION_SECRET: z.string().min(32),
+  },
+});
+```
+
+A failure looks like:
+
+```text
+EnvValidationError: Invalid environment:
+  • AUTH_SECRET: must be at least 32 characters (use `openssl rand -base64 32`)
+  • DATABASE_URL: required by feature "auth"
+See .env.example for every variable.
+```
+
+<Callout type="info">
+  Generate secrets with `openssl rand -base64 32`.
+</Callout>
+
+## Builds without secrets
+
+CI builds often run without production secrets. Set `SKIP_ENV_VALIDATION=1`
+(or `true`), or pass `skip: true`, to bypass validation. Values that are
+present are still returned.
+
+## Cloudflare Workers
+
+Workers receive bindings through `env`, not `process.env`. Pass them as the
+source:
+
+```ts
+import { defineEnv } from '@substrate-platform/config/env';
+import { features } from './features';
+
+export default {
+  async fetch(request: Request, bindings: Record<string, string>) {
+    const env = defineEnv(features, { source: bindings });
+    // …
+    return new Response('ok');
+  },
+};
+```
+
+## Non-throwing checks
+
+- `checkFeatureEnv(manifest, source?)` → `EnvIssue[]` (`{ variable, message }`)
+- `validateEnv(manifest?)` → names of missing or invalid variables
+- `strictValidateEnv(manifest?)` → throws; exported only from
+  `@substrate-platform/config/features`
+
+`registerInstrumentation()` from `@substrate-platform/site` calls
+`validateEnv()` at startup and logs a warning listing missing variables.

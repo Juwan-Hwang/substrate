@@ -1,0 +1,95 @@
+---
+title: '@substrate-platform/contracts'
+description: Type contracts, Zod schemas, the lifecycle engine, authorization and the two-phase publish protocol.
+---
+
+The single source of truth for cross-package types. The root entry depends
+only on `zod`; integrations with tRPC, Effect, Zustand and OpenAPI live in
+optional subpaths whose libraries are optional peer dependencies.
+
+```bash
+bun add @substrate-platform/contracts
+```
+
+## Entry points
+
+| Import                                      | Contents                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------ |
+| `@substrate-platform/contracts`             | Core primitives (below)                                                  |
+| `@substrate-platform/contracts/syndication` | `FeedChannelSchema`, `FeedItemSchema`, `FeedAuthorSchema`, `FeedEnclosureSchema` |
+| `@substrate-platform/contracts/trpc`        | `router`, `publicProcedure`, `appRouter` (peer: `@trpc/server`)          |
+| `@substrate-platform/contracts/effect`      | Effect services and layers, `runEffect()` (peer: `effect`)               |
+| `@substrate-platform/contracts/store`       | Zustand vanilla `uiStore` (peer: `zustand`)                              |
+| `@substrate-platform/contracts/openapi`     | `createOpenApiDocument()` (peers: `@asteasolutions/zod-to-openapi`, `openapi3-ts`) |
+
+## Core primitives
+
+| Area           | Exports                                                                                                    |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| Basics         | `Result`, `ok()`, `err()`, `Brand`, `EntityId`, `SiteIdentity`                                             |
+| Entities       | `EntityRef`, `EntitySnapshot`, `EntityResolver`, `entityRef()`, `entityRefKey()`                            |
+| Associations   | `Association`, `association()`, `isSameAssociation()`                                                      |
+| Lifecycle      | `LifecycleDefinition`, `LifecycleEngine`, `createLifecycleEngine()`, `validateLifecycle()`, `resolveTransition()`, `availableTransitions()` |
+| Authorization  | `Principal`, `principal()`, `ANONYMOUS`, `AuthOperation`, `AuthorizationPolicy`, `AuthorizationBundle`, `ConstraintCompiler`, `preflight()`, `revalidate()` |
+| Change sets    | `DomainOperation`, `ChangeSet`, `createChangeSet()`, `foldDomainOperations()`, `createExecutionPlan()`, `TransactionalCommitEngine`, `commitOk()`, `commitFail()` |
+| Publishing     | `PublishDeps`, `executePublish()`, `buildPreview()`, `buildImpact()`, `confirmPreview()`, `calculateAssessmentFingerprint()`, `hashPreviewState()`, `hashPublicImpact()` |
+| Search privacy | `SearchMode`, `mustUseServer()`, `assertStaticIndexIsPublic()`, `authorizedSearch()`, `SearchPrivacyViolation` |
+| Storage        | `SnapshotStore`, `ContentAddressedStore`, `AssetStore`, `StoreAdapter`, `PurgeContract`, `GarbageCollector` |
+| Identity       | `AdminIdentity`, `AdminIdentityProvider`, `OperationContext`                                               |
+
+## Example: a lifecycle
+
+```ts
+import { createLifecycleEngine, type LifecycleDefinition } from '@substrate-platform/contracts';
+
+type State = 'draft' | 'published' | 'archived';
+type Event = 'publish' | 'archive';
+
+const lifecycle: LifecycleDefinition<State, Event> = {
+  initial: 'draft',
+  states: ['draft', 'published', 'archived'],
+  transitions: {
+    publish: ['draft', 'published'],
+    archive: ['published', 'archived'],
+  },
+};
+
+const engine = createLifecycleEngine(lifecycle); // throws if the definition is invalid
+engine.transition('draft', 'publish'); // 'published'
+engine.canTransition('draft', 'archive'); // false
+```
+
+## Example: authorization
+
+```ts
+import { preflight, principal, entityRef, type AuthorizationBundle } from '@substrate-platform/contracts';
+
+const bundle: AuthorizationBundle = {
+  policy: {
+    async decide({ principal, operation }) {
+      return { allow: operation === 'read' || principal.roles.includes('owner') };
+    },
+  },
+  buildQueryIntent: async (p) => ({ ownerId: p.userId }),
+  compilers: {},
+};
+
+const result = await preflight(bundle, {
+  principal: principal('u_1', ['owner']),
+  entityRef: entityRef('note', 'n_42'),
+  operation: 'publish',
+});
+```
+
+`AuthOperation` is `'read' | 'write' | 'delete' | 'publish' | 'transition'`.
+
+The platform never hardcodes state names, visibility levels or entity types —
+they are always supplied by the application. Read the architecture pages for
+the full model:
+
+<Cards>
+  <Card title="Entity model" href="/docs/architecture/entity-model" />
+  <Card title="Lifecycle" href="/docs/architecture/lifecycle" />
+  <Card title="Authorization" href="/docs/architecture/authorization" />
+  <Card title="Publishing" href="/docs/architecture/publishing" />
+</Cards>

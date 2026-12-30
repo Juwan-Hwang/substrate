@@ -1,0 +1,122 @@
+---
+title: '@substrate-platform/site'
+description: The Next.js site shell — layout, metadata, instrumentation, convention-file shells, security headers and SEO builders.
+---
+
+```bash
+bun add @substrate-platform/site
+```
+
+Peer dependencies: `next`, `react`, `react-dom`, plus `@tanstack/react-query`,
+`gsap` and `lenis` for the providers and animation helpers. The package
+contains no application features (newsletter, search, auth); it depends only
+on `config`, `contracts`, `observability` and `ui`.
+
+## Entry points
+
+| Import                                          | Contents                                                              |
+| ----------------------------------------------- | --------------------------------------------------------------------- |
+| `@substrate-platform/site`                      | Everything below                                                      |
+| `@substrate-platform/site/layout`               | `SubstrateLayout`, `SubstrateFooter`                                  |
+| `@substrate-platform/site/metadata`             | `createMetadata(identity)`                                            |
+| `@substrate-platform/site/instrumentation`      | `registerInstrumentation(config?)`                                    |
+| `@substrate-platform/site/shells`               | `SubstrateError`, `SubstrateGlobalError`, `SubstrateLoading`, `SubstrateNotFound` |
+| `@substrate-platform/site/providers`            | `SubstrateProviders` (React Query, optional outer provider)           |
+| `@substrate-platform/site/security`             | `nextHeaders`, `createSecurityHeaders`, `buildCsp`                    |
+| `@substrate-platform/site/seo`                  | `createSitemap`, `createRobots`, JSON-LD builders, `serializeJsonLd`  |
+| `@substrate-platform/site/theme-script`         | `ThemeScript`                                                         |
+| `@substrate-platform/site/smooth-scroll`        | `SmoothScroll` (Lenis)                                                |
+| `@substrate-platform/site/paint-registrar`      | `PaintRegistrar`                                                      |
+| `@substrate-platform/site/animations`           | GSAP helpers: `fadeInUp`, `staggerReveal`, `scaleEntrance`, `cardFlip`, `magneticHover`, `initSmoothScroll`, `scrollTo`, `getLenis` |
+| `@substrate-platform/site/globals.css`          | Tailwind theme bridge and site utilities                              |
+
+## Layout and metadata
+
+```tsx title="src/app/layout.tsx"
+import { SubstrateLayout } from '@substrate-platform/site/layout';
+import { createMetadata } from '@substrate-platform/site/metadata';
+
+export const metadata = createMetadata({
+  name: 'My Site',
+  url: 'https://example.com',
+  description: 'Notes and projects.',
+  locale: 'en_US',
+});
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <SubstrateLayout fontClass="font-sans" lang="en" poweredBy={{ enabled: true }}>
+      {children}
+    </SubstrateLayout>
+  );
+}
+```
+
+`createMetadata()` throws unless `url` is absolute, and sets a
+`%s — <name>` title template, `metadataBase`, Open Graph and Twitter card
+defaults. `SubstrateLayout` props: `fontClass`, `lang` (default `en`),
+`htmlClassName` (default `dark`), and `poweredBy`.
+
+<Callout type="info">
+  The "Powered by Substrate" footer is a brand default, not a licence
+  requirement. Disable it with `poweredBy={{ enabled: false }}`. Its label and
+  link are not configurable.
+</Callout>
+
+## Instrumentation
+
+```ts title="src/instrumentation.ts"
+import { registerInstrumentation } from '@substrate-platform/site/instrumentation';
+
+export const register = registerInstrumentation({
+  featurePreset: 'minimal', // or featureManifest: { ... }
+  serviceName: 'my-site',
+  traceSampleRate: 0.1,
+});
+```
+
+The returned `register()` initialises the feature manifest, warns about
+missing environment variables, and — on the Node.js runtime with
+`OTEL_EXPORTER_OTLP_ENDPOINT` set — starts OpenTelemetry using
+`OTEL_EXPORTER_OTLP_HEADERS` (`key=value,…`), `OTEL_SERVICE_NAME` and
+`OTEL_TRACES_SAMPLE_RATE` as fallbacks. Without a preset it uses `minimal` in
+production and `reference` otherwise.
+
+## Security headers — `/security`
+
+```ts title="next.config.ts"
+import { nextHeaders } from '@substrate-platform/site/security';
+
+export default {
+  headers: () => nextHeaders({ dev: process.env.NODE_ENV !== 'production' }),
+};
+```
+
+`createSecurityHeaders(options)` returns `{ key, value }[]` for any framework,
+and `buildCsp(options)` serialises just the Content-Security-Policy. Options:
+`dev`, `extend`, `override`, `wasm`, `workers`, `crossOriginIsolated`,
+`hsts`, `reportOnly`. Details in the
+[Security headers guide](/docs/guides/security-headers).
+
+## SEO — `/seo`
+
+| Export                                   | Returns                                                         |
+| ---------------------------------------- | --------------------------------------------------------------- |
+| `createSitemap(origin, entries)`         | `MetadataRoute.Sitemap`-compatible entries (de-duplicated, priorities clamped, hreflang alternates) |
+| `createRobots(origin, options?)`         | `MetadataRoute.Robots`-compatible rules (`disallow`, `blockAiTraining`, `rules`, `sitemaps`) |
+| `AI_TRAINING_CRAWLERS`                   | User agents of AI training crawlers                             |
+| `websiteJsonLd`, `personJsonLd`, `articleJsonLd`, `breadcrumbJsonLd` | schema.org objects                  |
+| `serializeJsonLd(data)`                  | A JSON string safe to embed in `<script type="application/ld+json">` |
+
+Details in the [SEO guide](/docs/guides/seo).
+
+## Convention-file shells
+
+```tsx title="src/app/error.tsx"
+'use client';
+
+export { SubstrateError as default } from '@substrate-platform/site/shells';
+```
+
+Do the same for `global-error.tsx` (`SubstrateGlobalError`), `loading.tsx`
+(`SubstrateLoading`) and `not-found.tsx` (`SubstrateNotFound`).

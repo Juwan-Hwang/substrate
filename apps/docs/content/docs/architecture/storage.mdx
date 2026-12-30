@@ -1,0 +1,94 @@
+---
+title: Storage
+description: Immutable state snapshots, content-addressed storage, asset storage, purge safety and garbage collection.
+---
+
+Substrate's history layer gives revision histories, recovery and
+auditability through immutable primitives. The interfaces live in
+`@substrate-platform/contracts`; the application selects implementations
+(PostgreSQL, R2, in-memory) at startup.
+
+```ts
+export interface StoreAdapter {
+  readonly snapshots: SnapshotStore;
+  readonly cas?: ContentAddressedStore;
+  readonly assets?: AssetStore;
+}
+```
+
+## Snapshots
+
+An immutable, site-wide or revision-level copy of state at publish time.
+
+```ts
+export interface SnapshotStore {
+  create(state: SerializedState, metadata?: Readonly<Record<string, unknown>>): Promise<StoredSnapshot>;
+  retrieve(id: string): Promise<StoredSnapshot | null>;
+  list(filter?: { since?: Date; limit?: number }): Promise<StoredSnapshot[]>; // newest first
+  // No update(), no delete().
+}
+```
+
+A `StoredSnapshot` has `id`, `stateRef`, `metadata` and `createdAt`. Without
+CAS, `create()` stores the full serialized state; with CAS it stores a
+manifest hash referencing CAS objects, for deduplication and incremental
+snapshots.
+
+## Content-addressed storage (CAS)
+
+Blobs — content bodies, media payloads, search indexes — are addressed by
+their cryptographic hash.
+
+```ts
+export interface ContentAddressedStore {
+  store(content: Uint8Array | string): Promise<Hash>; // idempotent
+  retrieve(hash: Hash): Promise<Uint8Array | string | null>;
+  exists(hash: Hash): Promise<boolean>;
+  // No update(), no delete().
+}
+```
+
+Writing the same content twice returns the same hash and stores nothing new.
+
+<Callout type="warn">
+  CAS depends on snapshots. A manifest with `contentAddressedStorage: true`
+  and `snapshot: false` is rejected by `initFeatures()`.
+</Callout>
+
+## Assets
+
+`AssetStore` stores originals and derived representations (thumbnails,
+optimized variants) with an application-defined access level:
+`storeOriginal`, `storeRepresentation(assetId, variant, content, accessLevel)`,
+`retrieveOriginal`, `retrieveRepresentation` and `getAssetMetadata`. The
+platform stores access levels but never interprets them.
+
+## Purge safety
+
+`PurgeContract.purgeCurrent(ref)` deletes only the **current** entity row
+(cascading to its typed table row). It never deletes CAS objects, snapshots,
+revisions, or associations needed for historical reachability. There is no
+`purgeAll()` or deep purge that could break the immutability of history.
+
+## Garbage collection
+
+If a publish fails after CAS pre-writes, the uncommitted blobs become
+orphans. Because CAS objects are immutable and content-addressed, orphans are
+harmless and can be collected later, asynchronously:
+
+```ts
+export interface GarbageCollector {
+  sweep(): Promise<GarbageCollectionResult>; // { deletedCount, scannedCount, reachableCount, durationMs }
+}
+```
+
+A sweep scans committed revisions, builds the reachability set of CAS
+objects, and deletes the rest. It is optional, idempotent and safe to run at
+any time; the application chooses the schedule. Failed publishes report their
+orphans in `PublishFailure.orphanCasObjects`.
+
+## Database tables
+
+`@substrate-platform/db` provides `snapshots` (`id`, `state_ref`, `metadata`,
+`created_at`) and `cas_objects` (`hash`, `size`, `storage_backend`,
+`created_at`).

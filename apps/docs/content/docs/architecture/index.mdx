@@ -1,0 +1,64 @@
+---
+title: Overview
+description: How Substrate separates platform mechanisms from application meaning, and the core models built on that split.
+---
+
+Substrate is a generic foundation for content, publication and
+identity-driven websites. It provides reusable, domain-agnostic
+infrastructure and never dictates an application model or content taxonomy.
+
+## Platform vs application
+
+```text
+┌─────────────────────────────────────────────┐
+│ Application                                 │
+│ examples/*, consumer sites                  │
+│                 depends on ↓                │
+├─────────────────────────────────────────────┤
+│ Platform                                    │
+│ contracts  config  tokens  i18n  ui  site   │
+│ content  db  auth  observability  edge  ai  │
+│ graphics  wasm                              │
+│                 depends on ↓                │
+├─────────────────────────────────────────────┤
+│ External dependencies                       │
+│ npm packages, Rust crates                   │
+└─────────────────────────────────────────────┘
+```
+
+Two invariants hold everywhere:
+
+1. **Zero domain pollution.** Platform code never imports from an application
+   and never hardcodes domain types such as `article`, `project` or `product`.
+2. **Platform provides mechanisms; the application provides meanings.**
+
+| The platform provides                                     | The application provides                                  |
+| --------------------------------------------------------- | --------------------------------------------------------- |
+| `EntityRef`, `EntitySnapshot`, `EntityResolver`           | Typed schemas and tables (`posts`, `media`, …)            |
+| `LifecycleDefinition` and `createLifecycleEngine()`       | Concrete states and events (`draft` → `published`)        |
+| `AuthorizationPolicy`, `ConstraintCompiler`, `preflight` / `revalidate` | Business authorization rules and visibility levels |
+| `ChangeSet`, `executePublish()`, `PublishDeps`            | Preview projection and public-impact assessment           |
+| `SnapshotStore`, `ContentAddressedStore`, `AssetStore`    | Storage adapter implementations                           |
+
+## Topics
+
+<Cards>
+  <Card title="Boundaries" href="/docs/architecture/boundaries">
+    The layer rules and the CI gate that enforces them.
+  </Card>
+  <Card title="Entity model" href="/docs/architecture/entity-model">
+    Entity references, snapshots, undirected associations and platform tables.
+  </Card>
+  <Card title="Lifecycle" href="/docs/architecture/lifecycle">
+    Declarative, validated state machines with no hardcoded states.
+  </Card>
+  <Card title="Authorization" href="/docs/architecture/authorization">
+    Semantic policies plus query constraint pushdown.
+  </Card>
+  <Card title="Storage" href="/docs/architecture/storage">
+    Immutable snapshots, content-addressed storage and safe garbage collection.
+  </Card>
+  <Card title="Publishing" href="/docs/architecture/publishing">
+    The atomic two-phase publish protocol with fingerprinted confirmation.
+  </Card>
+</Cards>

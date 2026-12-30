@@ -1,0 +1,54 @@
+---
+title: '@substrate-platform/wasm'
+description: Rust → WASM bindings for substrate-core — graph layout on CPU or WebGPU, and content parsing.
+---
+
+`@substrate-platform/wasm` is built from the `crates/wasm` crate
+(`substrate-wasm`), which exposes `crates/core` (`substrate-core`) to the
+browser and to WASI runtimes. It is consumed by
+`@substrate-platform/graphics`, which loads it with a dynamic import.
+
+## JavaScript API
+
+| Export               | Description                                                             |
+| -------------------- | ----------------------------------------------------------------------- |
+| `default` (init)     | Initialise the module (wasm-bindgen `--target web`)                     |
+| `has_webgpu()`       | Runtime WebGPU detection                                                |
+| `parse_content(raw)` | Parse a content entry with frontmatter; returns a JS object or `null`   |
+| `WasmGraph`          | CPU force-directed layout: `add_node(id, label, x, y, z)`, `add_edge(source, target)`, `step(dt)`, `layout(iterations)`, `positions()`, `node_count()`, `edge_count()`, `to_json()`, `from_json(json)` |
+| `GpuLayout`          | WebGPU compute layout: `GpuLayout.create()`, `loadGraph(json)`, `step(dt)`, `readPositions()`, `nodeCount()` |
+
+Prefer the higher-level `createLayout()` from
+[`@substrate-platform/graphics`](/docs/packages/graphics), which picks the GPU
+or CPU path for you.
+
+## Build targets
+
+| Feature          | Target                   | Bindings              | Use case                     |
+| ---------------- | ------------------------ | --------------------- | ---------------------------- |
+| `js` (default)   | `wasm32-unknown-unknown` | wasm-bindgen + wgpu   | Browser / Next.js            |
+| `component`      | `wasm32-wasip2`          | wit-bindgen           | WASI Preview 2 runtimes      |
+| `simd`           | any (nightly)            | `std::simd`           | Experimental portable SIMD   |
+
+```bash
+# Browser package → crates/wasm/pkg (published as @substrate-platform/wasm)
+bun run wasm:build
+
+# WASI Preview 2 component
+bun run wasm:component
+bun run wasm:component-embed
+
+# Tests
+cargo test -p substrate-wasm
+```
+
+`wasm:build` runs `wasm-pack build crates/wasm --target web --release` and
+renames the generated package to `@substrate-platform/wasm`. The component
+build produces a standalone component (`crates/wasm/substrate.component.wasm`)
+that runs in wasmtime or wasmer without JavaScript glue.
+
+## Size budget
+
+The binary `crates/wasm/pkg/substrate_wasm_bg.wasm` has its own brotli budget
+in `size-budgets.json` (group `wasm`), checked in CI with
+`bun run size --group wasm`. See [Bundle budgets](/docs/guides/bundle-budgets).

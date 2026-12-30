@@ -1,0 +1,101 @@
+---
+title: Boundaries
+description: The platform boundary rules and how scripts/check-boundary.ts enforces them in CI.
+---
+
+The platform must stay consumable by any site. Dependencies point one way:
+
+```text
+Application → Platform → External
+Platform ↛ Application
+```
+
+## Neutrality rules
+
+Platform packages (`packages/*`) must not contain:
+
+- **Hardcoded state names** — no `draft`, `published`, `archived` assumptions; states come from the application's `LifecycleDefinition`.
+- **Hardcoded visibility levels** — `visibility` is an opaque string interpreted by the application's policy.
+- **Hardcoded entity or content types** — `EntityRef.type` and `SearchableDoc.type` are application-defined.
+- **Application tables** — only the generic tables in `@substrate-platform/db`.
+- **Brand names, person identifiers or site-specific URLs.**
+
+Infrastructure packages (`db`, `edge`, `ai`, `observability`) are concrete
+implementations of specific technologies; contracts-level packages define
+interfaces that any implementation can satisfy.
+
+## The boundary gate
+
+`bun run boundary:check` runs `scripts/check-boundary.ts`, a zero-dependency
+script that CI runs on every change and that `bun run check` includes. It
+exits with code 1 on any violation and has three layers.
+
+### Layer 1 — import graph (primary gate)
+
+Every file under the platform source directories (`packages/<name>/src` for
+`contracts`, `auth`, `db`, `config`, `edge`, `ai`, `graphics`,
+`observability`, `site`, `ui`, `content` and `tokens`) is parsed for
+`import … from`, bare `import '…'` and `require('…')`. An import fails the gate
+when it matches:
+
+- any `examples/` path — a structural rule, always on;
+- for each namespace in `forbiddenImportNamespaces` of
+  `.boundary-patterns.json`: a `<ns>/` path segment, a `<ns>-*` package, or an
+  `@<ns>/` scope.
+
+This is the core proof that the platform does not depend on an application.
+
+### Layer 1.5 — search privacy
+
+Route files under `examples/*/src/app/` must not import a **client-side
+search library** (Orama, Fuse.js, MiniSearch, FlexSearch, Lunr) **and** an
+**auth module** (better-auth, next-auth, lucia, `@auth/*`, Clerk) in the same
+file. That combination is the anti-pattern of shipping private content to the
+browser and hiding it client-side; authenticated search must run on the
+server (`authorizedSearch()` from `@substrate-platform/contracts`).
+
+### Layer 2 — pattern scan (secondary lint)
+
+Text files (`.ts`, `.tsx`, `.md`, `.mdx`, `.json`, `.css`, `.yml`, `.rs`,
+`.sql`, `.env*` and more) are scanned line by line for:
+
+- **brand patterns** from `forbiddenBrandPatterns` in
+  `.boundary-patterns.json` (brand names, person identifiers, site URLs,
+  infrastructure resource names, CSS prefixes);
+- **anti-pattern constants** — a hardcoded site-brand constant and a
+  hardcoded subsystem list, both replaced by `SiteIdentity` and
+  application configuration;
+- **credentials** — strings shaped like API keys (`sk-`, `pk-`, `key_` + 20
+  characters) or AWS access key IDs. Credential detection is built in and not
+  configurable.
+
+`node_modules`, build output (`dist`, `.next`, `.turbo`, `target`),
+`crates/wasm/pkg`, lockfiles and the boundary configuration itself are
+skipped. Lines that are repository or author metadata (e.g. a
+`"repository":` field in `package.json`) are exempt.
+
+## Configuring for a fork
+
+`.boundary-patterns.json` is read at startup, so a fork replaces the brand
+patterns and import namespaces with its own identifiers without editing the
+script:
+
+```json title=".boundary-patterns.json"
+{
+  "forbiddenBrandPatterns": [
+    { "pattern": "YourBrand", "flags": "g", "message": "Brand name in platform code" }
+  ],
+  "forbiddenImportNamespaces": ["yourbrand"]
+}
+```
+
+If the file is missing the gate fails loudly — silently running with zero
+patterns would be a security regression.
+
+## Other guards
+
+- **Northstar** (`examples/northstar`) is a fictional consumer that uses only
+  public APIs; its build and Playwright smoke tests prove the platform remains
+  consumable after breaking changes.
+- **Bundle budgets** keep each entry point small — see
+  [Bundle budgets](/docs/guides/bundle-budgets).

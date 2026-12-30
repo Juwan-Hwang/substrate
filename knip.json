@@ -30,8 +30,18 @@
       "project": ["src/**/*.{ts,tsx}"]
     },
     "packages/content": {
-      "entry": ["src/index.ts", "src/*.ts", "fumadocs-mdx.config.ts"],
+      "entry": ["src/index.ts", "src/*.ts"],
       "project": ["src/**/*.ts"]
+    },
+    "apps/*": {
+      "entry": [
+        "src/app/**/*.{ts,tsx}",
+        "next.config.ts",
+        "source.config.ts",
+        "src/mdx-components.tsx",
+        "src/lib/source.ts"
+      ],
+      "project": ["src/**/*.{ts,tsx}"]
     }
   },
   "ignoreWorkspaces": ["crates/wasm/pkg"],

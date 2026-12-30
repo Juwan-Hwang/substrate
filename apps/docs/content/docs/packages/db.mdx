@@ -1,0 +1,70 @@
+---
+title: '@substrate-platform/db'
+description: PostgreSQL 17 + Drizzle ORM access, the generic platform tables, re-entrant transactions and a read-only Turso replica.
+---
+
+```bash
+bun add @substrate-platform/db
+```
+
+The platform owns only **generic** tables. Rich, typed content (titles,
+bodies, tags) lives in application tables keyed by entity ID — see
+[Entity model](/docs/architecture/entity-model).
+
+## Connection
+
+```ts
+import { createDb } from '@substrate-platform/db';
+
+export const db = createDb({ url: process.env.DATABASE_URL!, maxConnections: 10 });
+```
+
+`createDb()` returns a Drizzle client over `postgres` (default pool size 10).
+
+## Platform tables
+
+| Export                    | Table                      | Purpose                                                              |
+| ------------------------- | -------------------------- | -------------------------------------------------------------------- |
+| `entities`                | `entities`                 | Generic registry: `id`, `type`, `lifecycle_state`, `visibility`, `owner_id`, timestamps, `deleted_at` |
+| `associations`            | `associations`             | Undirected, untyped links between two entity references              |
+| `entityIndexes`           | `entity_indexes`           | `(lifecycle_state, visibility)` lookup index                         |
+| `snapshots`               | `snapshots`                | Immutable point-in-time state references (`state_ref`, `metadata`)   |
+| `casObjects`              | `cas_objects`              | Content-addressed blobs: `hash`, `size`, `storage_backend`           |
+| `publicationAttempts`     | `publication_attempts`     | Publish protocol execution tracking                                  |
+| `publishingConfirmations` | `publishing_confirmations` | Recorded public-impact confirmations                                 |
+
+Row types (`Entity`, `NewEntity`, `Snapshot`, …) and Drizzle-Zod schemas
+(`insertEntitySchema`, `selectEntitySchema`, `updateEntitySchema`,
+`listEntitiesQuerySchema`, …) are exported alongside.
+
+## Transactions
+
+`createPgTransactionManager(pool)` runs callbacks in `BEGIN … COMMIT`, rolling
+back on error. It is **re-entrant**: the active client is stored in
+`AsyncLocalStorage`, so nested calls join the outer transaction instead of
+opening a new one.
+
+```ts
+import { createPgTransactionManager, getTransactionClient } from '@substrate-platform/db';
+
+const tx = createPgTransactionManager(pool); // pool.connect() → client with query() + release()
+
+await tx.transaction(async (client) => {
+  await client.query('UPDATE entities SET visibility = $1 WHERE id = $2', ['public', id]);
+  await tx.transaction(async () => {
+    // same client — getTransactionClient() returns it here too
+  });
+});
+```
+
+`createNoopTransactionManager()` is a drop-in for tests and in-memory stores.
+
+## Turso read replica
+
+Turso is a **read-only projection** of PostgreSQL for the edge. Writes always
+go to PostgreSQL and propagate via CDC / a queue.
+
+- `createTursoReadReplica({ url, authToken })` returns a Drizzle client typed
+  to `query` and `select` only.
+- `createTursoReadClient({ url, authToken })` returns a libSQL client whose
+  `execute()` rejects anything that is not a `SELECT` (or `WITH … SELECT`).

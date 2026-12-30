@@ -1,0 +1,101 @@
+---
+title: '@substrate-platform/content'
+description: Static Orama search, Fumadocs helpers and RSS 2.0 / Atom 1.0 / JSON Feed 1.1 syndication.
+---
+
+```bash
+bun add @substrate-platform/content
+```
+
+The content package provides mechanisms only — your application owns its
+schemas, collection names and content directories.
+
+## Entry points
+
+| Import                                    | Contents                                                                 |
+| ----------------------------------------- | ------------------------------------------------------------------------ |
+| `@substrate-platform/content`             | Everything below, plus Fumadocs helpers                                  |
+| `@substrate-platform/content/search`      | `createSearchIndex`, `SearchableDoc`                                     |
+| `@substrate-platform/content/syndication` | `createFeed`, `generateRss2`, `generateAtom`, `generateJsonFeed` and XML/date helpers |
+
+## Static search
+
+`createSearchIndex(docs)` builds an in-memory [Orama](https://orama.com) index
+from `SearchableDoc` records (`id`, `title`, `excerpt`, `body`, `slug`,
+`tags`, `type`) and returns `{ search(term, limit = 10) }`.
+
+```ts
+import { createSearchIndex } from '@substrate-platform/content/search';
+
+const index = await createSearchIndex(posts.map((p) => ({
+  id: p.slug,
+  title: p.title,
+  excerpt: p.summary,
+  body: p.body,
+  slug: p.slug,
+  tags: p.tags,
+  type: 'post',
+})));
+
+const results = await index.search('webgpu', 5);
+```
+
+<Callout type="warn">
+  A static index ships to the browser, so it must only ever contain public
+  content. Call `assertStaticIndexIsPublic()` from
+  `@substrate-platform/contracts` while building it — it throws
+  `SearchPrivacyViolation` on any non-public item.
+</Callout>
+
+## Feeds
+
+`createFeed(input)` validates a channel with `FeedChannelSchema` and returns a
+builder with `toRss2()`, `toAtom()`, `toJsonFeed()` and
+`toResponse(format, init?)`, where `format` is `'rss' | 'atom' | 'json'`.
+
+```ts title="src/app/feed.xml/route.ts"
+import { createFeed } from '@substrate-platform/content/syndication';
+
+export function GET() {
+  return createFeed({
+    title: 'My Site',
+    description: 'Notes and projects',
+    siteUrl: 'https://example.com',
+    feedUrl: 'https://example.com/feed.xml',
+    items: posts.map((p) => ({
+      id: p.slug,
+      title: p.title,
+      url: `https://example.com/posts/${p.slug}`,
+      summary: p.summary,
+      publishedAt: p.date,
+    })),
+  }).toResponse('rss');
+}
+```
+
+`toResponse()` sets the correct `Content-Type` and a default
+`Cache-Control: public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400`
+unless you pass your own headers.
+
+## Fumadocs helpers
+
+`fumadocsComponents` (a default MDX component map), `generateToc(content)`,
+`createDocsSource({ sourcePath })` and `docsOgImage(title)`.
+
+## Publishing helpers
+
+The preview and confirmation helpers of the two-phase publish protocol —
+`buildPreview()`, `buildImpact()` and `confirmPreview()` — live in
+`@substrate-platform/contracts`, next to `executePublish()`:
+
+```ts
+import { buildImpact, buildPreview, confirmPreview, entityRef } from '@substrate-platform/contracts';
+
+const preview = buildPreview(snapshots, JSON.stringify(snapshots));
+const impact = buildImpact(true, [entityRef('post', 'p_1')], 'p_1 becomes public');
+const confirmation = confirmPreview(preview, impact); // { previewHash, impactHash, confirmedAt }
+```
+
+`projectPreview` and `assessPublicImpact` are **not** exported functions —
+they are fields of `PublishDeps` that your application implements. See
+[Publishing](/docs/architecture/publishing).

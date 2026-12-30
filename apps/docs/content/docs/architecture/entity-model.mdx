@@ -1,0 +1,123 @@
+---
+title: Entity model
+description: Entity references, snapshots, resolvers and undirected associations — identity without a content taxonomy.
+---
+
+The platform tracks **what exists** and **its state** — never what it means.
+All types live in `@substrate-platform/contracts`.
+
+## Entity references
+
+Every item is referenced by a typed pair. `type` is application-defined.
+
+```ts
+export interface EntityRef {
+  readonly type: string;
+  readonly id: string;
+}
+
+entityRef('post', 'p_1'); // { type: 'post', id: 'p_1' }
+entityRefKey(entityRef('post', 'p_1')); // stable string key for maps
+```
+
+<Callout type="warn">
+  Always match entities by `(type, id)`, never by `id` alone — different
+  types may share internal IDs.
+</Callout>
+
+## Snapshots
+
+An `EntitySnapshot` is the platform-level metadata of an entity at a point in
+time. It deliberately contains no business fields (title, body, …) — those
+live in typed application tables.
+
+```ts
+export interface EntitySnapshot {
+  readonly ref: EntityRef;
+  readonly lifecycleState: string;
+  readonly visibility: string;
+  readonly ownerId: string | null;
+  readonly updatedAt: number; // epoch ms
+  readonly deletedAt: number | null; // soft-delete timestamp
+}
+```
+
+## Resolvers
+
+The application registers an `EntityResolver`. The platform calls it for
+association permission checks, publish preview verification and
+authorization revalidation after a lock.
+
+```ts
+export interface EntityResolver {
+  resolve(ref: EntityRef): Promise<EntitySnapshot | null>;
+  resolveBatch(refs: readonly EntityRef[]): Promise<Map<string, EntitySnapshot>>; // keyed by entityRefKey
+}
+```
+
+`resolve()` returns `null` for missing or purged entities.
+
+## Associations
+
+Relationships are **undirected** and **untyped**:
+
+```ts
+export interface Association {
+  readonly id: string;
+  readonly entityA: EntityRef;
+  readonly entityB: EntityRef;
+  readonly createdAt: number;
+}
+
+const link = association(crypto.randomUUID(), entityRef('post', 'p_1'), entityRef('tag', 't_9'));
+isSameAssociation(link, { entityA: link.entityB, entityB: link.entityA }); // true
+```
+
+- **Symmetric identity** — `(A, B)` and `(B, A)` are the same association.
+- **No relation kind** — there is no `has_author` vs `relates_to` column.
+  Meaning comes from the pair of entity types or from application metadata.
+
+## Platform tables vs application tables
+
+`@substrate-platform/db` owns only generic tables:
+
+| Table            | Holds                                                                        |
+| ---------------- | ---------------------------------------------------------------------------- |
+| `entities`       | `id`, `type`, `lifecycle_state`, `visibility`, `owner_id`, `created_at`, `updated_at`, `deleted_at` — the sole authority for lifecycle, visibility, ownership and deletion |
+| `entity_indexes` | `(entity_type, entity_id)` with an index on `(lifecycle_state, visibility)`  |
+| `associations`   | `entity_a_type`, `entity_a_id`, `entity_b_type`, `entity_b_id`               |
+
+Rich content — `slug`, `title`, `body`, `tags`, … — lives in application
+tables (e.g. `posts`, `media`) linked by entity ID, typically with
+`ON DELETE CASCADE` so purging the entity row removes the typed row too.
+
+## Change sets
+
+All writes are expressed as `DomainOperation`s grouped into a `ChangeSet` and
+committed atomically:
+
+| `kind`                 | Fields                                  |
+| ---------------------- | --------------------------------------- |
+| `create_entity`        | `ref`, `payload`, `targetVisibility?`   |
+| `update_entity`        | `ref`, `payload`, `targetVisibility?`   |
+| `transition_lifecycle` | `ref`, `target`                         |
+| `change_visibility`    | `ref`, `target`                         |
+| `create_association`   | `a`, `b`                                |
+| `delete_association`   | `a`, `b`                                |
+| `soft_delete`          | `ref`                                   |
+| `purge`                | `ref`                                   |
+
+```ts
+const changeset = createChangeSet(
+  [
+    { kind: 'transition_lifecycle', ref: entityRef('post', 'p_1'), target: 'published' },
+    { kind: 'change_visibility', ref: entityRef('post', 'p_1'), target: 'public' },
+  ],
+  'admin',
+);
+
+const plan = createExecutionPlan(changeset); // folds and orders operations; reports validationErrors
+```
+
+See [Publishing](/docs/architecture/publishing) for how change sets are
+committed.

@@ -1,0 +1,68 @@
+---
+title: Introduction
+description: Substrate is an open-source platform for building modern personal sites on Next.js, React and a Rust → WASM core.
+---
+
+Substrate is not a website — it is the foundation you build one on. It ships
+the pieces every personal or content site eventually needs (a content layer, a
+component library, a graphics engine, database access, edge functions, AI
+integration, authentication and observability) as independent npm packages
+under the `@substrate-platform` scope, without dictating a site structure or a
+content taxonomy.
+
+## Principles
+
+- **Opt-in capabilities.** Every deployment declares what it uses in a
+  **Feature Manifest** — a Zod-validated object from
+  `@substrate-platform/config`. Start with a pure static site and turn on
+  auth, search, AI, realtime and more as you need them.
+- **Platform provides mechanisms; the application provides meanings.** The
+  platform defines generic primitives such as `EntityRef`, `ChangeSet`,
+  `LifecycleEngine`, `AuthorizationPolicy` and the two-phase publish protocol.
+  Your site supplies the concrete schemas, lifecycle states, visibility levels
+  and authorization rules.
+- **Strict layering.** Applications depend on the platform, never the other
+  way round. A CI gate (`bun run boundary:check`) proves it on every change.
+- **Small, measured packages.** Each entry point has a brotli size budget that
+  CI enforces.
+
+## Feature presets
+
+Five presets are included. Use them as-is or as a starting point for your own
+manifest.
+
+| Preset       | Data           | Graphics      | AI         | Runtime | Use case                    |
+| ------------ | -------------- | ------------- | ---------- | ------- | --------------------------- |
+| `minimal`    | Static         | —             | —          | Web     | Pure static content site    |
+| `graphics`   | Static         | WebGPU + WASM | —          | Web     | Interactive 3D / GPU demos  |
+| `ai-archive` | PostgreSQL     | —             | RAG + chat | Server  | AI-powered knowledge base   |
+| `realtime`   | Realtime state | —             | —          | Edge    | Realtime collaboration      |
+| `reference`  | —              | All           | All        | All     | Capability showcase         |
+
+## Tech stack
+
+You never need the whole stack — minimal sites use only the web layer.
+
+- **Frontend** — Next.js 16 (App Router, RSC, Partial Prerendering, View Transitions), React 19 + React Compiler, Tailwind CSS 4
+- **Graphics** — Three.js / React Three Fiber, WebGPU / WGSL, Rust → WASM layout engine
+- **Backend** — PostgreSQL 17 + pgvector (Drizzle ORM), Cloudflare Workers + Hono, Upstash Redis, Turso read replica
+- **AI** — Vercel AI SDK, OpenAI / Anthropic / Google, Transformers.js, WebLLM, Langfuse
+- **Observability** — OpenTelemetry, optional Sentry and PostHog
+- **Tooling** — Bun 1.5, Turborepo, Biome + oxlint, Vitest, Playwright, Changesets
+
+## Where to next
+
+<Cards>
+  <Card title="Getting started" href="/docs/getting-started">
+    Scaffold a site with `create-substrate-site` in a minute.
+  </Card>
+  <Card title="Packages" href="/docs/packages">
+    Every published package, its layer and its API.
+  </Card>
+  <Card title="Guides" href="/docs/guides">
+    Security headers, SEO, i18n, observability, deployment and releases.
+  </Card>
+  <Card title="Architecture" href="/docs/architecture">
+    Boundaries, the entity model, lifecycles, authorization and publishing.
+  </Card>
+</Cards>
