@@ -23,7 +23,7 @@
     "react": "19.3.0-canary-28cd4bb0-20260723",
     "react-dom": "19.3.0-canary-28cd4bb0-20260723",
     "@radix-ui/react-slot": "^1.1.2",
-    "@vercel/og": "^0.6.5",
+    "@vercel/og": "^1.4.0",
     "@orama/orama": "^3.1.0",
     "geist": "^1.4.1",
     "class-variance-authority": "^0.7.1",

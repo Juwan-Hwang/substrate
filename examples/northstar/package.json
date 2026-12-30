@@ -19,7 +19,7 @@
     "@substrate-platform/observability": "workspace:*",
     "@substrate-platform/site": "workspace:*",
     "@substrate-platform/ui": "workspace:*",
-    "@vercel/og": "^0.6.5",
+    "@vercel/og": "^1.4.0",
     "geist": "^1.4.1",
     "next": "16.3.0-preview.6",
     "react": "19.3.0-canary-28cd4bb0-20260723",

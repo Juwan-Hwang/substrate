@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignoreBinaries": ["wasm-tools", "nix"],
+  "ignoreBinaries": ["nix", "wasm-pack", "wasm-tools"],
   "ignoreDependencies": [
     "tailwindcss",
     "lightningcss",
