@@ -1,0 +1,231 @@
+[
+  {
+    "name": "@substrate-platform/contracts",
+    "path": "packages/contracts/dist/index.js",
+    "limit": "3.5 kB",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/contracts/trpc",
+    "path": "packages/contracts/dist/trpc.js",
+    "limit": "200 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/contracts/openapi",
+    "path": "packages/contracts/dist/openapi.js",
+    "limit": "550 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/contracts/effect",
+    "path": "packages/contracts/dist/effect.js",
+    "limit": "600 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/contracts/store",
+    "path": "packages/contracts/dist/store.js",
+    "limit": "500 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/contracts/syndication",
+    "path": "packages/contracts/dist/syndication.js",
+    "limit": "450 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/config",
+    "path": "packages/config/dist/index.js",
+    "limit": "1.9 kB",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/config/features",
+    "path": "packages/config/dist/features.js",
+    "limit": "1.6 kB",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/config/env",
+    "path": "packages/config/dist/env.js",
+    "limit": "1.2 kB",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/i18n",
+    "path": "packages/i18n/dist/index.js",
+    "limit": "2.7 kB",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/i18n/negotiate",
+    "path": "packages/i18n/dist/negotiate.js",
+    "limit": "750 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/auth",
+    "path": "packages/auth/dist/index.js",
+    "limit": "5.8 kB",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/ui",
+    "path": "packages/ui/dist/index.js",
+    "limit": "3.5 kB",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/ui/3d-effect",
+    "path": "packages/ui/dist/3d-effect.js",
+    "limit": "600 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/ui/status-ring",
+    "path": "packages/ui/dist/status-ring.js",
+    "limit": "1.4 kB",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/ui/paint-worklets",
+    "path": "packages/ui/dist/paint-worklets.js",
+    "limit": "1000 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/content",
+    "path": "packages/content/dist/index.js",
+    "limit": "2.8 kB",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/content/search",
+    "path": "packages/content/dist/search.js",
+    "limit": "250 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/content/syndication",
+    "path": "packages/content/dist/syndication.js",
+    "limit": "2.2 kB",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/site",
+    "path": "packages/site/dist/index.js",
+    "limit": "5.1 kB",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/site/animations",
+    "path": "packages/site/dist/animations.js",
+    "limit": "850 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/site/instrumentation",
+    "path": "packages/site/dist/instrumentation.js",
+    "limit": "650 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/site/layout",
+    "path": "packages/site/dist/layout.js",
+    "limit": "550 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/site/metadata",
+    "path": "packages/site/dist/metadata.js",
+    "limit": "300 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/site/paint-registrar",
+    "path": "packages/site/dist/paint-registrar.js",
+    "limit": "200 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/site/providers",
+    "path": "packages/site/dist/providers.js",
+    "limit": "250 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/site/security",
+    "path": "packages/site/dist/security.js",
+    "limit": "1000 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/site/seo",
+    "path": "packages/site/dist/seo.js",
+    "limit": "1.2 kB",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/site/shells",
+    "path": "packages/site/dist/shells.js",
+    "limit": "850 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/site/smooth-scroll",
+    "path": "packages/site/dist/smooth-scroll.js",
+    "limit": "400 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/site/theme-script",
+    "path": "packages/site/dist/theme-script.js",
+    "limit": "250 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/graphics",
+    "path": "packages/graphics/dist/index.js",
+    "limit": "3.5 kB",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/graphics/core",
+    "path": "packages/graphics/dist/core.js",
+    "limit": "1.1 kB",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/wasm (binary)",
+    "path": "crates/wasm/pkg/substrate_wasm_bg.wasm",
+    "limit": "94.8 kB",
+    "bundle": false,
+    "group": "wasm"
+  },
+  {
+    "name": "@substrate-platform/observability",
+    "path": "packages/observability/dist/index.js",
+    "limit": "3.2 kB",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/observability/logger",
+    "path": "packages/observability/dist/logger.js",
+    "limit": "850 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/observability/health",
+    "path": "packages/observability/dist/health.js",
+    "limit": "750 B",
+    "group": "js"
+  },
+  {
+    "name": "@substrate-platform/observability/vitals",
+    "path": "packages/observability/dist/vitals.js",
+    "limit": "1.1 kB",
+    "group": "js"
+  }
+]
