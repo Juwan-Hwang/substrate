@@ -58,7 +58,7 @@ test('vitals endpoint accepts beacons and rejects garbage', async ({ request }) 
   });
   expect(ok.status()).toBe(204);
   const bad = await request.post('/api/vitals', {
-    data: '{',
+    data: Buffer.from('{'),
     headers: { 'content-type': 'application/json' },
   });
   expect(bad.status()).toBe(400);
