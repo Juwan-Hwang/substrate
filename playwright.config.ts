@@ -3,6 +3,8 @@ import { defineConfig, devices } from '@playwright/test';
 const isCI = !!process.env.CI;
 /** Run every browser project locally, or in CI when explicitly requested. */
 const allBrowsers = !isCI || !!process.env.E2E_ALL_BROWSERS;
+/** Target an already-running deployment or local server instead of the default. */
+const baseURL = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3000';
 
 export default defineConfig({
   testDir: './e2e',
@@ -12,7 +14,7 @@ export default defineConfig({
   workers: isCI ? 1 : undefined,
   reporter: isCI ? 'github' : 'html',
   use: {
-    baseURL: 'http://127.0.0.1:3000',
+    baseURL,
     trace: 'on-first-retry',
   },
   projects: [
@@ -30,7 +32,7 @@ export default defineConfig({
     command: isCI
       ? 'bun run --cwd examples/northstar start'
       : 'bun run --cwd examples/northstar dev',
-    url: 'http://127.0.0.1:3000',
+    url: baseURL,
     reuseExistingServer: !isCI || !!process.env.E2E_REUSE_SERVER,
     timeout: 120_000,
   },

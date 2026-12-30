@@ -55,6 +55,26 @@ export { createMetadata } from './metadata';
 export { PaintRegistrar } from './paint-registrar';
 // ── Providers ──────────────────────────────────────────────────────
 export { SubstrateProviders, type SubstrateProvidersProps } from './providers';
+// ── Security headers ───────────────────────────────────────────────
+export {
+  buildCsp,
+  type CspDirectives,
+  createSecurityHeaders,
+  nextHeaders,
+  type SecurityHeadersOptions,
+} from './security';
+// ── SEO: sitemap, robots, JSON-LD ──────────────────────────────────
+export {
+  AI_TRAINING_CRAWLERS,
+  articleJsonLd,
+  breadcrumbJsonLd,
+  createRobots,
+  createSitemap,
+  type JsonLd,
+  personJsonLd,
+  serializeJsonLd,
+  websiteJsonLd,
+} from './seo';
 // ── Error / Loading / Not-Found shells ─────────────────────────────
 export {
   type ErrorShellProps,

@@ -10,43 +10,51 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./providers": {
-      "types": "./dist/providers.d.ts",
-      "import": "./dist/providers.js"
+    "./animations": {
+      "types": "./dist/animations.d.ts",
+      "import": "./dist/animations.js"
+    },
+    "./globals.css": "./src/globals.css",
+    "./instrumentation": {
+      "types": "./dist/instrumentation.d.ts",
+      "import": "./dist/instrumentation.js"
     },
     "./layout": {
       "types": "./dist/layout.d.ts",
       "import": "./dist/layout.js"
     },
-    "./shells": {
-      "types": "./dist/shells.d.ts",
-      "import": "./dist/shells.js"
-    },
     "./metadata": {
       "types": "./dist/metadata.d.ts",
       "import": "./dist/metadata.js"
-    },
-    "./instrumentation": {
-      "types": "./dist/instrumentation.d.ts",
-      "import": "./dist/instrumentation.js"
-    },
-    "./animations": {
-      "types": "./dist/animations.d.ts",
-      "import": "./dist/animations.js"
-    },
-    "./smooth-scroll": {
-      "types": "./dist/smooth-scroll.d.ts",
-      "import": "./dist/smooth-scroll.js"
     },
     "./paint-registrar": {
       "types": "./dist/paint-registrar.d.ts",
       "import": "./dist/paint-registrar.js"
     },
+    "./providers": {
+      "types": "./dist/providers.d.ts",
+      "import": "./dist/providers.js"
+    },
+    "./security": {
+      "types": "./dist/security.d.ts",
+      "import": "./dist/security.js"
+    },
+    "./seo": {
+      "types": "./dist/seo.d.ts",
+      "import": "./dist/seo.js"
+    },
+    "./shells": {
+      "types": "./dist/shells.d.ts",
+      "import": "./dist/shells.js"
+    },
+    "./smooth-scroll": {
+      "types": "./dist/smooth-scroll.d.ts",
+      "import": "./dist/smooth-scroll.js"
+    },
     "./theme-script": {
       "types": "./dist/theme-script.d.ts",
       "import": "./dist/theme-script.js"
-    },
-    "./globals.css": "./src/globals.css"
+    }
   },
   "scripts": {
     "build": "tsc --project tsconfig.build.json && bun run ../../scripts/fix-import-extensions.ts dist",

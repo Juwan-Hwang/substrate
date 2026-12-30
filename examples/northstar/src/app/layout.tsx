@@ -34,6 +34,7 @@ import { GeistMono } from 'geist/font/mono';
 import { GeistSans } from 'geist/font/sans';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { SITE_URL } from '@/lib/site';
 import './globals.css';
 
 // Initialise the feature manifest for this deployment.
@@ -41,7 +42,7 @@ initFeatures(minimalSiteFeatures);
 
 export const metadata: Metadata = createMetadata({
   name: 'Northstar',
-  url: 'https://northstar.example.com',
+  url: SITE_URL,
   description: 'Field reports from the edge of human reach.',
 });
 

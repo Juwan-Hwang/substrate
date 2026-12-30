@@ -12,6 +12,7 @@
  *   3. Replace content and branding
  */
 import { z } from 'zod';
+import { checkFeatureEnv } from './env';
 
 // ── Feature manifest schema ─────────────────────────────────────────
 
@@ -239,66 +240,12 @@ export function isEnabled(feature: keyof FeatureManifest): boolean {
  * for the enabled features. Returns a list of missing variables.
  */
 export function validateEnv(manifest: FeatureManifest = activeManifest): string[] {
-  const missing: string[] = [];
-
-  if (manifest.auth) {
-    if (!process.env.AUTH_SECRET) missing.push('AUTH_SECRET');
-    if (!process.env.DATABASE_URL) missing.push('DATABASE_URL');
-  }
-  if (manifest.ai) {
-    if (!process.env.OPENAI_API_KEY && !process.env.ANTHROPIC_API_KEY) {
-      missing.push('OPENAI_API_KEY or ANTHROPIC_API_KEY');
-    }
-  }
-  if (manifest.observability) {
-    if (!process.env.OTEL_EXPORTER_OTLP_ENDPOINT) missing.push('OTEL_EXPORTER_OTLP_ENDPOINT');
-    if (!process.env.SENTRY_DSN) missing.push('SENTRY_DSN');
-  }
-  if (manifest.edgeReadModel) {
-    if (!process.env.TURSO_DATABASE_URL) missing.push('TURSO_DATABASE_URL');
-    if (!process.env.TURSO_AUTH_TOKEN) missing.push('TURSO_AUTH_TOKEN');
-  }
-  if (manifest.edge) {
-    // Accept either the long form (CLOUDFLARE_API_TOKEN, used in CI/GitHub
-    // Actions) or the short form (CF_API_TOKEN, used in some local configs).
-    if (!process.env.CLOUDFLARE_API_TOKEN && !process.env.CF_API_TOKEN) {
-      missing.push('CLOUDFLARE_API_TOKEN (or CF_API_TOKEN)');
-    }
-    if (!process.env.CLOUDFLARE_ACCOUNT_ID && !process.env.CF_ACCOUNT_ID) {
-      missing.push('CLOUDFLARE_ACCOUNT_ID (or CF_ACCOUNT_ID)');
-    }
-  }
-  if (manifest.rateLimit) {
-    if (!process.env.UPSTASH_REDIS_URL) missing.push('UPSTASH_REDIS_URL');
-    if (!process.env.UPSTASH_REDIS_TOKEN) missing.push('UPSTASH_REDIS_TOKEN');
-  }
-  if (manifest.turnstile) {
-    // Cloudflare Workers binding uses TURNSTILE_SECRET; some configs use
-    // TURNSTILE_SECRET_KEY. Accept either.
-    if (!process.env.TURNSTILE_SECRET && !process.env.TURNSTILE_SECRET_KEY) {
-      missing.push('TURNSTILE_SECRET (or TURNSTILE_SECRET_KEY)');
-    }
-    if (!process.env.TURNSTILE_SITE_KEY && !process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) {
-      missing.push('TURNSTILE_SITE_KEY or NEXT_PUBLIC_TURNSTILE_SITE_KEY');
-    }
-  }
-  if (manifest.storage) {
-    if (!process.env.R2_BUCKET_ID && !process.env.CF_R2_BUCKET_ID) {
-      missing.push('R2_BUCKET_ID or CF_R2_BUCKET_ID');
-    }
-  }
-  if (manifest.queue) {
-    if (!process.env.CF_QUEUE_NAME && !process.env.QUEUE_NAME) {
-      missing.push('CF_QUEUE_NAME or QUEUE_NAME');
-    }
-  }
-  if (manifest.realtime) {
-    if (!process.env.CF_DO_NAMESPACE && !process.env.DURABLE_OBJECT_NAMESPACE) {
-      missing.push('CF_DO_NAMESPACE or DURABLE_OBJECT_NAMESPACE');
-    }
-  }
-
-  return missing;
+  // Table-driven: see FEATURE_ENV_REQUIREMENTS in ./env (single source of truth).
+  return checkFeatureEnv(manifest).map((issue) =>
+    issue.message.startsWith('required by')
+      ? issue.variable
+      : `${issue.variable} (${issue.message})`,
+  );
 }
 
 /**

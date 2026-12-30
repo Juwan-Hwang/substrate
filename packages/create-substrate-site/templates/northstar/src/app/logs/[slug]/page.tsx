@@ -5,11 +5,13 @@
  * at build time. Per-log metadata points its social card at the dynamic
  * OG route, giving every entry a bespoke image with no manual asset work.
  */
+import { articleJsonLd, serializeJsonLd } from '@substrate-platform/site/seo';
 import { Badge, GlassCard } from '@substrate-platform/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getAllSlugs, getLog } from '@/lib/logs';
+import { SITE_URL } from '@/lib/site';
 
 type Params = { slug: string };
 
@@ -45,8 +47,22 @@ export default async function LogPage({ params }: { params: Promise<Params> }) {
     notFound();
   }
 
+  const jsonLd = articleJsonLd({
+    headline: log.title,
+    url: `${SITE_URL}/logs/${log.slug}`,
+    datePublished: log.date,
+    description: log.excerpt,
+    author: { name: 'Northstar', url: SITE_URL },
+    keywords: log.tags,
+  });
+
   return (
     <main className="container" style={{ paddingBlock: '4rem 2rem' }}>
+      <script
+        type="application/ld+json"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: serializeJsonLd escapes <, > and &.
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+      />
       <Link href="/" className="muted" style={{ fontSize: '0.875rem' }}>
         ← Back
       </Link>

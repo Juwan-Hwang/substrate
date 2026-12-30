@@ -219,18 +219,18 @@ describe('validateEnv', () => {
     expect(missing).toContain('SENTRY_DSN');
     expect(missing).toContain('TURSO_DATABASE_URL');
     expect(missing).toContain('TURSO_AUTH_TOKEN');
-    expect(missing).toContain('CLOUDFLARE_API_TOKEN (or CF_API_TOKEN)');
-    expect(missing).toContain('CLOUDFLARE_ACCOUNT_ID (or CF_ACCOUNT_ID)');
+    expect(missing).toContain('CLOUDFLARE_API_TOKEN or CF_API_TOKEN');
+    expect(missing).toContain('CLOUDFLARE_ACCOUNT_ID or CF_ACCOUNT_ID');
     expect(missing).toContain('UPSTASH_REDIS_URL');
     expect(missing).toContain('UPSTASH_REDIS_TOKEN');
-    expect(missing).toContain('TURNSTILE_SECRET (or TURNSTILE_SECRET_KEY)');
+    expect(missing).toContain('TURNSTILE_SECRET or TURNSTILE_SECRET_KEY');
     expect(missing).toContain('TURNSTILE_SITE_KEY or NEXT_PUBLIC_TURNSTILE_SITE_KEY');
     expect(missing).toContain('R2_BUCKET_ID or CF_R2_BUCKET_ID');
     expect(missing).toContain('CF_QUEUE_NAME or QUEUE_NAME');
   });
 
   it('returns empty when all vars are set', () => {
-    process.env.AUTH_SECRET = 'secret';
+    process.env.AUTH_SECRET = 'x'.repeat(32);
     process.env.DATABASE_URL = 'postgres://localhost';
     process.env.OPENAI_API_KEY = 'sk-...';
     process.env.OTEL_EXPORTER_OTLP_ENDPOINT = 'https://grafana.net/otlp';
