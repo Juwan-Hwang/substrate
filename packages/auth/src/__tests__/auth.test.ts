@@ -54,7 +54,7 @@ describe('@substrate-platform/auth', () => {
     });
 
     it('strictly denies remote host requests even in dev mode', async () => {
-      const req = new Request('https://aevum.dev/api/console');
+      const req = new Request('https://site.example/api/console');
       const identity = await devProvider.resolve(req);
       expect(identity).toBeNull();
     });
@@ -482,7 +482,7 @@ describe('@substrate-platform/auth', () => {
     });
 
     it('guardPage allows authenticated requests', async () => {
-      const req = new Request('https://aevum.dev/console/writing', {
+      const req = new Request('https://site.example/console/writing', {
         headers: { Cookie: `substrate_session=${secret}` },
       });
 
@@ -494,14 +494,14 @@ describe('@substrate-platform/auth', () => {
     });
 
     it('guardPage redirects unauthenticated requests with sanitized returnTo', async () => {
-      const req = new Request('https://aevum.dev/console/writing');
+      const req = new Request('https://site.example/console/writing');
       const result = await guardPage(req, { provider, loginPath: '/console/login' });
 
       expect(result.authorized).toBe(false);
       if (!result.authorized) {
         expect(result.response.status).toBe(307);
         expect(result.redirectUrl).toBe(
-          'https://aevum.dev/console/login?returnTo=%2Fconsole%2Fwriting',
+          'https://site.example/console/login?returnTo=%2Fconsole%2Fwriting',
         );
       }
     });

@@ -53,11 +53,11 @@ export interface SessionIssuer {
  * WebAuthn Relying Party configuration.
  */
 export interface RelyingPartyConfig {
-  /** RP ID (e.g. "juwanh.com" for production or "localhost" for dev). */
+  /** RP ID (e.g. "example.com" for production or "localhost" for dev). */
   readonly rpID: string;
-  /** Human-readable RP name (e.g. "Aevum"). */
+  /** Human-readable RP name (e.g. "My Site"). */
   readonly rpName: string;
-  /** Valid origins permitted to interact with this RP (e.g. ["https://juwanh.com", "http://localhost:3000"]). */
+  /** Valid origins permitted to interact with this RP (e.g. ["https://example.com", "http://localhost:3000"]). */
   readonly expectedOrigins: readonly string[];
 }
 

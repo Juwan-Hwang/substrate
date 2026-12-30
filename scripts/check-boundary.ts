@@ -72,6 +72,13 @@ const EXCLUDED_DIRS = new Set([
   'target',
   'storybook-static',
   '.cache',
+  '.source',
+  '.velite',
+  '.wrangler',
+  'coverage',
+  'test-results',
+  'playwright-report',
+  '.lighthouseci',
 ]);
 
 const EXCLUDED_FILES = new Set([
@@ -115,7 +122,7 @@ const SCANNABLE_EXTENSIONS = new Set([
   '.wit',
 ]);
 
-function shouldExclude(filePath: string): boolean {
+function shouldExclude(filePath: string, isDirectory = false): boolean {
   const rel = relative(cwd(), filePath).replace(/\\/g, '/');
 
   for (const prefix of EXCLUDED_PATH_PREFIXES) {
@@ -126,6 +133,10 @@ function shouldExclude(filePath: string): boolean {
   for (const part of parts) {
     if (EXCLUDED_DIRS.has(part)) return true;
   }
+
+  // Directories are only excluded by name/prefix — never by the file-extension
+  // filter below (a dot-less directory like `docs/` must still be walked).
+  if (isDirectory) return false;
 
   const basename = parts[parts.length - 1] ?? '';
   if (EXCLUDED_FILES.has(basename)) return true;
@@ -269,6 +280,7 @@ const PLATFORM_DIRS: readonly string[] = [
   'packages/ui/src',
   'packages/content/src',
   'packages/tokens/src',
+  'packages/i18n/src',
 ];
 
 function isPlatformFile(filePath: string): boolean {
@@ -318,14 +330,14 @@ function scanImportGraph(root: string): ImportViolation[] {
     for (const entry of entries) {
       const fullPath = join(dir, entry);
 
-      if (shouldExclude(fullPath)) continue;
-
       let stat: ReturnType<typeof statSync>;
       try {
         stat = statSync(fullPath);
       } catch {
         continue;
       }
+
+      if (shouldExclude(fullPath, stat.isDirectory())) continue;
 
       if (stat.isDirectory()) {
         walk(fullPath);
@@ -363,7 +375,7 @@ const CLIENT_SEARCH_IMPORT_PATTERNS: RegExp[] = [
  * Auth-related module import patterns.
  */
 const AUTH_IMPORT_PATTERNS: RegExp[] = [
-  /@substrate\/auth/,
+  /@substrate(?:-platform)?\/auth/,
   /better-auth/,
   /next-auth/,
   /lucia/,
@@ -425,14 +437,14 @@ function scanSearchPrivacy(root: string): SearchPrivacyViolation[] {
     for (const entry of entries) {
       const fullPath = join(dir, entry);
 
-      if (shouldExclude(fullPath)) continue;
-
       let stat: ReturnType<typeof statSync>;
       try {
         stat = statSync(fullPath);
       } catch {
         continue;
       }
+
+      if (shouldExclude(fullPath, stat.isDirectory())) continue;
 
       if (stat.isDirectory()) {
         walk(fullPath);
@@ -559,14 +571,14 @@ function scanPatterns(dir: string): PatternViolation[] {
   for (const entry of entries) {
     const fullPath = join(dir, entry);
 
-    if (shouldExclude(fullPath)) continue;
-
     let stat: ReturnType<typeof statSync>;
     try {
       stat = statSync(fullPath);
     } catch {
       continue;
     }
+
+    if (shouldExclude(fullPath, stat.isDirectory())) continue;
 
     if (stat.isDirectory()) {
       violations.push(...scanPatterns(fullPath));

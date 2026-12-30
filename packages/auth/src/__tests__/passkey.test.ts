@@ -877,7 +877,7 @@ describe('Passkey / WebAuthn Implementation', () => {
       });
 
       // 3. Test API Guard
-      const apiReq = new Request('https://aevum.dev/api/admin/writing', {
+      const apiReq = new Request('https://site.example/api/admin/writing', {
         headers: {
           Cookie: `aevum_admin_token=${passkeySessionToken}`,
         },
@@ -891,7 +891,7 @@ describe('Passkey / WebAuthn Implementation', () => {
       }
 
       // 4. Test Page Guard
-      const pageReq = new Request('https://aevum.dev/console/writing', {
+      const pageReq = new Request('https://site.example/console/writing', {
         headers: {
           Cookie: `aevum_admin_token=${passkeySessionToken}`,
         },

@@ -4,7 +4,6 @@ compatibility_date = "2026-07-01"
 compatibility_flags = ["nodejs_compat"]
 
 [vars]
-SITE_BRAND = "Substrate"
 
 # Upstash Redis (REST API — no TCP socket needed in Workers)
 # Set via: wrangler secret put UPSTASH_REDIS_URL / UPSTASH_REDIS_TOKEN
@@ -49,11 +48,10 @@ binding = "AI"
 
 # ── Production environment ────────────────────────────────────────────
 # Deploy with: wrangler deploy --env production
-# Override name, SITE_BRAND, ALLOWED_ORIGINS, and routes for your site.
+# Override name, ALLOWED_ORIGINS, and routes for your site.
 [env.production]
 
 [env.production.vars]
-SITE_BRAND = "Substrate"
 ALLOWED_ORIGINS = "https://example.com"
 
 # Route the edge API through your own domain

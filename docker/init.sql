@@ -1,4 +1,4 @@
--- Initialize PostgreSQL extensions for the Aevum platform.
+-- Initialize PostgreSQL extensions for the Substrate platform.
 -- Mirrors the extensions declared in packages/db/drizzle/0000_initial.sql
 -- and must exist before Drizzle migrations run.
 

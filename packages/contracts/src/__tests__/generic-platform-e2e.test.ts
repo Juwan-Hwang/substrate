@@ -33,7 +33,7 @@ import {
   type TransactionalCommitEngine,
 } from '../index';
 
-describe('Phase 15 — Generic Substrate Platform E2E (Non-Aevum Scenario)', () => {
+describe('Phase 15 — Generic Substrate Platform E2E (Generic Consumer Scenario)', () => {
   // ── 1. Custom Domain Definition (Product Catalog Site) ────────────
 
   type ProductState = 'draft' | 'under_review' | 'approved' | 'published' | 'retired';
@@ -53,7 +53,7 @@ describe('Phase 15 — Generic Substrate Platform E2E (Non-Aevum Scenario)', () 
 
   const productEngine = createLifecycleEngine(productLifecycle);
 
-  it('verifies custom non-Aevum lifecycle transitions', () => {
+  it('verifies custom consumer-defined lifecycle transitions', () => {
     expect(productEngine.canTransition('draft', 'submit_for_review')).toBe(true);
     expect(productEngine.transition('draft', 'submit_for_review')).toBe('under_review');
     expect(productEngine.transition('under_review', 'approve')).toBe('approved');

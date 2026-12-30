@@ -12,7 +12,7 @@ Substrate enforces a strict, unidirectional layered dependency model:
 ```text
 ┌─────────────────────────────────────────────────────────┐
 │                    Application Layer                    │
-│   (e.g., Aevum, DemoDocs, Custom Sites, Examples)       │
+│   (e.g., product sites, docs, custom sites, examples)   │
 │                      depends on ↓                       │
 ├─────────────────────────────────────────────────────────┤
 │                     Platform Layer                      │
