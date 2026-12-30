@@ -206,18 +206,20 @@ function rewriteBranding(destDir: string, answers: ScaffoldAnswers, standalone: 
   const logsLib = join(destDir, 'src/lib/logs.ts');
   if (existsSync(logsLib)) {
     const typeName = contentTypeName(answers.contentModel);
+    // The header comment must be replaced first: the token rewrites below
+    // would otherwise change "mission log"/"Northstar" so it never matches.
     const content = readFileSync(logsLib, 'utf-8')
+      .replace(
+        /\/\*\*\s*\n?\s*\*?\s*Static mission log corpus for the Northstar example site[\s\S]*?\*\/\n*/g,
+        `/** Static ${contentDirName} corpus for ${displayName}. */\n\n`,
+      )
       .replace(/MissionLog/g, typeName)
       .replace(/mission log/g, singular)
       .replace(/Mission Log/g, typeName)
       .replace(/getLog/g, `get${typeName}`)
       .replace(/Northstar/g, displayName)
       .replace(/logs/g, contentDirName)
-      .replace(/\blog\b/g, singular)
-      .replace(
-        /Static mission log corpus for the Northstar example site[\s\S]*?\*\/\n*/g,
-        `/** Static ${contentDirName} corpus for ${displayName}. */\n\n`,
-      );
+      .replace(/\blog\b/g, singular);
     writeFileSync(join(destDir, 'src/lib', `${contentDirName}.ts`), content);
     rmSync(logsLib, { force: true });
   }

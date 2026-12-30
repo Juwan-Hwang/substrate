@@ -24,10 +24,10 @@ export default defineConfig({
       // far more precisely than v3 did, so the baseline was re-measured.
       // Raise these whenever coverage goes up — never lower them.
       thresholds: {
-        statements: 55,
-        lines: 55,
-        branches: 55,
-        functions: 56,
+        statements: 91,
+        lines: 92,
+        branches: 81,
+        functions: 86,
       },
     },
   },

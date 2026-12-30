@@ -47,6 +47,15 @@ export function createTursoReadReplica(config: TursoConfig): ReadOnlyDrizzleDb {
 
 const WRITE_PATTERN =
   /^\s*(INSERT|UPDATE|DELETE|DROP|CREATE|ALTER|TRUNCATE|REPLACE|MERGE|GRANT|REVOKE|PRAGMA)\b/i;
+/** Leading whitespace and SQL comments, which must not hide a write keyword. */
+const LEADING_COMMENTS = /^(?:\s+|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*/;
+/** A CTE may precede a write (`WITH x AS (...) DELETE ...`), so fail closed. */
+const CTE_WRITE_PATTERN = /^WITH\b[\s\S]*\b(INSERT|UPDATE|DELETE|REPLACE)\b/i;
+
+function isWrite(sql: string): boolean {
+  const body = sql.replace(LEADING_COMMENTS, '');
+  return WRITE_PATTERN.test(body) || CTE_WRITE_PATTERN.test(body);
+}
 
 export type TursoConfig = {
   url: string;
@@ -72,7 +81,7 @@ export function createTursoReadClient(config: TursoConfig): Client {
       if (prop === 'execute') {
         return async (stmt: Parameters<Client['execute']>[0]) => {
           const sql = typeof stmt === 'string' ? stmt : stmt.sql;
-          if (WRITE_PATTERN.test(sql)) {
+          if (isWrite(sql)) {
             throw new Error(
               `[Turso] Write operation blocked — Turso is a read-only replica. ` +
                 `Use PostgreSQL (@substrate-platform/db) for all writes. Attempted SQL: ${sql.slice(0, 80)}…`,
@@ -83,17 +92,20 @@ export function createTursoReadClient(config: TursoConfig): Client {
       }
       // batch is also blocked — it could contain writes.
       if (prop === 'batch') {
-        return async (stmts: Parameters<Client['batch']>[0]) => {
+        return async (
+          stmts: Parameters<Client['batch']>[0],
+          mode?: Parameters<Client['batch']>[1],
+        ) => {
           for (const s of stmts) {
             const sql = typeof s === 'string' ? s : s.sql;
-            if (WRITE_PATTERN.test(sql)) {
+            if (isWrite(sql)) {
               throw new Error(
                 `[Turso] Write operation blocked in batch — Turso is a read-only replica. ` +
                   `Use PostgreSQL (@substrate-platform/db) for all writes. Attempted SQL: ${sql.slice(0, 80)}…`,
               );
             }
           }
-          return target.batch(stmts);
+          return target.batch(stmts, mode);
         };
       }
       return target[prop];

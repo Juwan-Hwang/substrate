@@ -92,7 +92,12 @@ export function registerInstrumentation(config?: InstrumentationConfig) {
       const rawHeaders = process.env.OTEL_EXPORTER_OTLP_HEADERS;
       if (rawHeaders) {
         for (const pair of rawHeaders.split(',')) {
-          const [k, v] = pair.split('=').map((s) => s.trim());
+          // Split on the first '=' only: values such as base64 Basic auth
+          // tokens may themselves contain '=' padding.
+          const eq = pair.indexOf('=');
+          if (eq === -1) continue;
+          const k = pair.slice(0, eq).trim();
+          const v = pair.slice(eq + 1).trim();
           if (k && v) headers[k] = v;
         }
       }
