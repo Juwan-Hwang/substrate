@@ -23,20 +23,21 @@ on:
 # ── Prerequisites (one-time setup, per package) ─────────────────────
 #
 # Trusted Publishing is configured PER PACKAGE on npmjs.com.
-# You must configure ALL 12 packages listed below:
+# You must configure ALL 13 packages listed below:
 #
 #   1.  @substrate-platform/contracts
 #   2.  @substrate-platform/config
 #   3.  @substrate-platform/tokens
 #   4.  @substrate-platform/wasm
-#   5.  @substrate-platform/ui
-#   6.  @substrate-platform/site
-#   7.  @substrate-platform/content
-#   8.  @substrate-platform/db
-#   9.  @substrate-platform/edge
-#  10.  @substrate-platform/ai
-#  11.  @substrate-platform/graphics
-#  12.  @substrate-platform/observability
+#   5.  @substrate-platform/auth
+#   6.  @substrate-platform/ui
+#   7.  @substrate-platform/site
+#   8.  @substrate-platform/content
+#   9.  @substrate-platform/db
+#  10.  @substrate-platform/edge
+#  11.  @substrate-platform/ai
+#  12.  @substrate-platform/graphics
+#  13.  @substrate-platform/observability
 #
 # For EACH package, on npmjs.com:
 #
@@ -53,18 +54,26 @@ on:
 # Reference: https://docs.npmjs.com/trusted-publishers
 #
 permissions:
-  contents: write
-  id-token: write
+  contents: read
+
+# Never run two publishes at once (version commits / npm would race).
+concurrency:
+  group: publish-npm
+  cancel-in-progress: false
 
 jobs:
   # ── Step 0: Verify Trusted Publisher configuration ──────────────────
   verify-config:
     name: Verify Trusted Publisher Config
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
     outputs:
       channel: ${{ steps.parse.outputs.channel }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Verify OIDC is available
         run: |
@@ -128,19 +137,22 @@ jobs:
     name: Publish to npm (${{ needs.verify-config.outputs.channel }})
     needs: verify-config
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: write
       id-token: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           registry-url: 'https://registry.npmjs.org'
@@ -154,13 +166,22 @@ jobs:
       - name: Build all packages
         run: bun run build --filter "@substrate-platform/*"
 
-      - name: Enter prerelease mode (canary only)
-        if: needs.verify-config.outputs.channel == 'canary'
+      - name: Validate packages (publint + attw)
+        run: bun run lint:packages
+
+      - name: Set prerelease mode for channel
+        env:
+          CHANNEL: ${{ needs.verify-config.outputs.channel }}
         run: |
-          # Changesets prerelease mode appends a prerelease suffix (e.g. 0.1.1-canary.0)
-          # so each canary publish gets a unique version number.
-          if [ ! -f .changeset/pre.json ] || grep -q '"mode": "exit"' .changeset/pre.json 2>/dev/null; then
-            bunx changeset pre enter canary || true
+          # canary → stay in / enter Changesets prerelease mode (x.y.z-canary.N)
+          # latest → leave prerelease mode BEFORE versioning, otherwise a
+          #          "latest" release would still get a -canary suffix.
+          in_pre=false
+          if [ -f .changeset/pre.json ] && grep -q '"mode": "pre"' .changeset/pre.json; then in_pre=true; fi
+          if [ "$CHANNEL" = "canary" ] && [ "$in_pre" = "false" ]; then
+            bunx changeset pre enter canary
+          elif [ "$CHANNEL" = "latest" ] && [ "$in_pre" = "true" ]; then
+            bunx changeset pre exit
           fi
 
       - name: Version packages (Changesets)
@@ -212,37 +233,73 @@ jobs:
             packages/site
             packages/graphics
           "
+          failed=0
           for pkg in $PUBLISH_DIRS; do
-            if [ -f "$pkg/package.json" ]; then
-              name=$(node -p "require('./$pkg/package.json').name || ''")
-              private=$(node -p "require('./$pkg/package.json').private || false")
-              if [ "$name" != "" ] && [ "$private" != "true" ]; then
-                echo ""
-                echo "Publishing $name with tag $TAG..."
-                (cd "$pkg" && npm publish --access public --provenance --tag "$TAG") || {
-                  echo "  ⚠ Publish failed for $name (may already exist at this version)"
-                }
-              fi
+            [ -f "$pkg/package.json" ] || { echo "::error::$pkg/package.json missing"; failed=1; continue; }
+            name=$(node -p "require('./$pkg/package.json').name || ''")
+            version=$(node -p "require('./$pkg/package.json').version")
+            private=$(node -p "require('./$pkg/package.json').private || false")
+            [ -n "$name" ] && [ "$private" != "true" ] || continue
+
+            # Idempotent re-runs: skip versions that are already on the registry.
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "↷ $name@$version already published — skipping"
+              continue
+            fi
+
+            echo ""
+            echo "Publishing $name@$version with tag $TAG..."
+            if ! (cd "$pkg" && npm publish --access public --provenance --tag "$TAG"); then
+              echo "::error::Publish failed for $name@$version"
+              failed=1
             fi
           done
+          # Any real failure fails the job — a half-published release must never look green.
+          exit $failed
 
-      - name: Exit prerelease mode (canary only)
-        if: needs.verify-config.outputs.channel == 'canary'
-        run: bunx changeset pre exit
-
-      - name: Push version commits
-        run: git push origin HEAD:${{ github.ref }}
-        continue-on-error: true
+      - name: Push version commit and tag
+        id: tag
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Drop the publish-time workspace:* rewrites; keep only the version commit.
+          git checkout -- .
+          VERSION=$(node -p "require('./packages/site/package.json').version")
+          git tag -a "v$VERSION" -m "Release v$VERSION" || true
+          git push origin HEAD:${{ github.ref }} --follow-tags
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHANNEL: ${{ needs.verify-config.outputs.channel }}
+        run: |
+          VERSION=$(node -p "require('./packages/site/package.json').version")
+          FLAGS="--generate-notes --verify-tag"
+          [ "$CHANNEL" = "canary" ] && FLAGS="$FLAGS --prerelease"
+          gh release view "v$VERSION" >/dev/null 2>&1 || gh release create "v$VERSION" $FLAGS --title "v$VERSION"
+
+  # ── Signed release artifacts (WASM + container image) ─────────────
+  release-artifacts:
+    name: Release artifacts
+    needs: publish
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.publish.outputs.tag }}
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
 
   # ── Post-publish verification (canary channel only) ────────────────
   # Verifies that packages are installable from the real npm registry
   # with real transitive dependencies — not just local .tgz files.
   verify-install:
     name: Verify npm Registry Install
-    needs: publish
+    needs: [verify-config, publish]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     if: needs.verify-config.outputs.channel == 'canary'
     steps:
       - name: Create clean test directory
