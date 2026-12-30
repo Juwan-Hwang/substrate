@@ -1,0 +1,26 @@
+# Git hooks (https://lefthook.dev) — installed automatically by `bun install`.
+# Fast, parallel, and scoped to staged files. Skip once with `LEFTHOOK=0 git commit`.
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: biome
+      glob: "*.{js,jsx,ts,tsx,mjs,cjs,json,jsonc,css}"
+      run: bunx biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+      stage_fixed: true
+    - name: oxlint
+      glob: "*.{js,jsx,ts,tsx,mjs,cjs}"
+      run: bunx oxlint {staged_files}
+    - name: rustfmt
+      glob: "*.rs"
+      run: cargo fmt --all -- --check
+
+commit-msg:
+  jobs:
+    - name: conventional-commit
+      run: bun run scripts/check-commit-msg.ts {1}
+
+pre-push:
+  jobs:
+    - name: boundary
+      run: bun run boundary:check

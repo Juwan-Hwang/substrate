@@ -1,0 +1,43 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreBinaries": ["wasm-tools", "nix"],
+  "ignoreDependencies": [
+    "tailwindcss",
+    "lightningcss",
+    "@typescript/typescript6",
+    "@substrate-platform/ui"
+  ],
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.ts", "e2e/**/*.ts"]
+    },
+    "packages/*": {
+      "entry": ["src/index.ts", "src/*.ts", "src/*.tsx"],
+      "project": ["src/**/*.{ts,tsx}"]
+    },
+    "packages/create-substrate-site": {
+      "entry": ["src/index.ts"],
+      "project": ["src/**/*.ts"],
+      "ignore": ["templates/**"]
+    },
+    "examples/*": {
+      "entry": [
+        "src/app/**/*.{ts,tsx}",
+        "src/instrumentation.ts",
+        "src/lib/room-do.ts",
+        "next.config.ts"
+      ],
+      "project": ["src/**/*.{ts,tsx}"]
+    },
+    "packages/content": {
+      "entry": ["src/index.ts", "src/*.ts", "fumadocs-mdx.config.ts"],
+      "project": ["src/**/*.ts"]
+    }
+  },
+  "ignoreWorkspaces": ["crates/wasm/pkg"],
+  "rules": {
+    "exports": "warn",
+    "types": "warn",
+    "duplicates": "warn"
+  }
+}
