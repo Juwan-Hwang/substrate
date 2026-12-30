@@ -58,7 +58,7 @@ npm install @substrate-platform/site@latest
 
 4. **The workflow**:
    - Enters Changesets prerelease mode (canary only)
-   - Runs `changeset version` (bumps all linked packages)
+   - Runs `changeset version` (bumps the whole fixed group)
    - Replaces `workspace:*` with semver ranges
    - Publishes in topological order (13 packages, Layer 0 → 3)
    - Exits prerelease mode
@@ -106,13 +106,17 @@ time — it has no build-time dependency on any platform package.
 
 ---
 
-## Linked Group
+## Fixed Group
 
-All 12 platform packages are in a Changesets `linked` group (see
-`.changeset/config.json`). This ensures version coordination: when any
-package is bumped, all linked packages receive the same version. This
-guarantees a consistent release set — no package is left at a stale
-version while its dependencies move forward.
+All 13 platform packages are in a Changesets `fixed` group (see
+`.changeset/config.json`). When any of them is bumped, **every** package in
+the group is released at the same version — including packages with no
+changes of their own. This guarantees a consistent release set: no package
+is left at a stale version while its dependencies move forward.
+
+(The group was previously `linked`, which only aligns packages that are
+bumped in the same release; that is why `tokens`, `config` and `wasm`
+lagged at `0.2.0-canary.0`.)
 
 The `create-substrate-site` CLI package is versioned independently — it
 ships embedded templates and doesn't need to track platform package

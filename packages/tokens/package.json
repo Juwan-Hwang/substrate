@@ -11,7 +11,8 @@
   ],
   "scripts": {
     "build": "style-dictionary build --config config.mjs",
-    "clean": "rm -rf build .turbo"
+    "clean": "rm -rf build .turbo",
+    "test": "vitest run"
   },
   "devDependencies": {
     "style-dictionary": "^4.3.0"

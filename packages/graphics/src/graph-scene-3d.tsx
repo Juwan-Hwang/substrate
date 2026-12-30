@@ -12,7 +12,7 @@ import type { ThreeEvent } from '@react-three/fiber';
 import { Canvas } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import type { KnowledgeGraph } from './index';
+import type { KnowledgeGraph } from './core';
 
 export type GraphScene3DProps = {
   graph: KnowledgeGraph;

@@ -3,9 +3,9 @@
  *
  * Implements:
  * - `sanitizeReturnTo`: Strictly validates relative redirect paths to prevent Open Redirect attacks.
- * - `guardApi(request, options)`: Returns `{ authorized: true, identity }` or 403 Forbidden Response.
+ * - `guardApi(request, options)`: Returns `{ authorized: true, identity }` or a 401 Unauthorized Response.
  * - `guardPage(request, options)`: Returns `{ authorized: true, identity }` or 307 Redirect Response with sanitized returnTo parameter.
- * - `assertAdmin(request, provider)`: Direct assertion helper propagating identity or throwing 403 response error.
+ * - `assertAdmin(request, provider)`: Direct assertion helper propagating identity or throwing a 401 Unauthorized Response.
  */
 
 import type {
@@ -60,11 +60,29 @@ export function sanitizeReturnTo(returnTo: string | null | undefined, fallbackPa
 }
 
 /**
+ * 401 response for a request with missing or invalid credentials.
+ * (403 is reserved for authenticated callers who lack permission.)
+ */
+function unauthorizedResponse(message: string): Response {
+  return Response.json(
+    { success: false, error: `Unauthorized: ${message}` },
+    {
+      status: 401,
+      headers: {
+        'WWW-Authenticate': 'Bearer realm="substrate-admin"',
+        'Cache-Control': 'no-store',
+      },
+    },
+  );
+}
+
+/**
  * Guard primitive for JSON API routes.
  *
  * Checks credentials via the provided `AdminIdentityProvider`.
  * If authenticated, returns `{ authorized: true, identity }`.
- * If unauthenticated, returns `{ authorized: false, response }` where response is a 403 JSON error.
+ * If unauthenticated, returns `{ authorized: false, response }` where response is a 401 JSON error
+ * carrying `WWW-Authenticate: Bearer` (RFC 9110 §15.5.2) and `Cache-Control: no-store`.
  */
 export async function guardApi(request: Request, options: GuardApiOptions): Promise<GuardResult> {
   const identity = await options.provider.resolve(request);
@@ -73,15 +91,10 @@ export async function guardApi(request: Request, options: GuardApiOptions): Prom
     return { authorized: true, identity };
   }
 
-  const response = Response.json(
-    {
-      success: false,
-      error: 'Forbidden: Valid administrative credentials or session required.',
-    },
-    { status: 403 },
-  );
-
-  return { authorized: false, response };
+  return {
+    authorized: false,
+    response: unauthorizedResponse('Valid administrative credentials or session required.'),
+  };
 }
 
 /**
@@ -126,7 +139,7 @@ export async function guardPage(request: Request, options: GuardPageOptions): Pr
 
 /**
  * Direct assertion utility for route handlers.
- * Resolves identity or throws a standard 403 Response.
+ * Resolves identity or throws a standard 401 Response.
  */
 export async function assertAdmin(
   request: Request,
@@ -134,13 +147,7 @@ export async function assertAdmin(
 ): Promise<AdminIdentity> {
   const identity = await provider.resolve(request);
   if (!identity) {
-    throw new Response(
-      JSON.stringify({
-        success: false,
-        error: 'Forbidden: Administrator credentials required.',
-      }),
-      { status: 403, headers: { 'Content-Type': 'application/json' } },
-    );
+    throw unauthorizedResponse('Administrator credentials required.');
   }
   return identity;
 }

@@ -14,7 +14,7 @@ Provides domain-agnostic identity contracts (elevated to `@substrate-platform/co
 - 🛑 **Fail-Closed by Design**: Automatically denies all requests if the secret is unset or empty, returning generic error messages without leaking server configuration state.
 - 💻 **Loopback Development Trust**: `createDevelopmentIdentityProvider()` trusts `localhost` / `127.0.0.1` / `::1` in development only. It always denies in production (`NODE_ENV=production`) and denies any request relayed through a proxy.
 - ⏱️ **Brute-Force Rate Limiting**: Built-in in-memory IP cooldown rate limiter with pluggable interface and reverse proxy header awareness.
-- 🚦 **Route Guards & Open Redirect Defense**: Framework-agnostic `guardApi` (403 JSON), `guardPage` (307 redirect with `returnTo`), and `sanitizeReturnTo` path sanitization.
+- 🚦 **Route Guards & Open Redirect Defense**: Framework-agnostic `guardApi` (401 JSON with `WWW-Authenticate`), `guardPage` (307 redirect with `returnTo`), and `sanitizeReturnTo` path sanitization.
 
 ---
 
@@ -136,7 +136,7 @@ export async function POST(request: Request) {
   });
 
   if (!guard.authorized) {
-    return guard.response; // Returns 403 Forbidden JSON
+    return guard.response; // 401 Unauthorized JSON
   }
 
   const { identity } = guard;

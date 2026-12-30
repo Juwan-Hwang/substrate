@@ -467,13 +467,15 @@ describe('@substrate-platform/auth', () => {
       }
     });
 
-    it('guardApi returns 403 Response for unauthenticated requests', async () => {
+    it('guardApi returns 401 Response for unauthenticated requests', async () => {
       const req = new Request('http://localhost/api/resource');
       const result = await guardApi(req, { provider });
 
       expect(result.authorized).toBe(false);
       if (!result.authorized) {
-        expect(result.response.status).toBe(403);
+        expect(result.response.status).toBe(401);
+        expect(result.response.headers.get('WWW-Authenticate')).toMatch(/^Bearer /);
+        expect(result.response.headers.get('Cache-Control')).toBe('no-store');
         const json = await result.response.json();
         expect(json.success).toBe(false);
       }
@@ -504,7 +506,7 @@ describe('@substrate-platform/auth', () => {
       }
     });
 
-    it('assertAdmin returns identity or throws 403 response', async () => {
+    it('assertAdmin returns identity or throws 401 response', async () => {
       const validReq = new Request('http://localhost/api', {
         headers: { Authorization: `Bearer ${secret}` },
       });
@@ -512,7 +514,9 @@ describe('@substrate-platform/auth', () => {
       expect(identity.subject).toBe('admin');
 
       const invalidReq = new Request('http://localhost/api');
-      await expect(assertAdmin(invalidReq, provider)).rejects.toBeInstanceOf(Response);
+      const thrown = await assertAdmin(invalidReq, provider).catch((e: unknown) => e);
+      expect(thrown).toBeInstanceOf(Response);
+      expect((thrown as Response).status).toBe(401);
     });
   });
 });

@@ -72,7 +72,7 @@ Then:
 
 ```bash
 bun install
-bun dev --filter my-site
+bun run dev --filter my-site
 ```
 
 Both options copy the `northstar` consumer template, rewrite all branding,
@@ -527,16 +527,16 @@ interface SearchIndex {
 
 ```bash
 # Develop your site (hot reload via Turbopack)
-bun dev --filter my-site
+bun run dev --filter my-site
 
 # Build for production
-bun build --filter my-site
+bun run build --filter my-site
 
 # Run your site's tests
-bun test --filter my-site
+bun run test --filter my-site
 
 # Type-check only
-bun typecheck --filter my-site
+bun run typecheck --filter my-site
 
 # Clean build artifacts
 bun clean --filter my-site

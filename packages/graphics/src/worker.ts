@@ -18,7 +18,7 @@
 
 /// <reference lib="webworker" />
 
-import { createLayout, type KnowledgeGraph } from './index';
+import { createLayout, type KnowledgeGraph } from './core';
 
 type WorkerMessage =
   | { type: 'init'; graph: KnowledgeGraph }
@@ -26,7 +26,7 @@ type WorkerMessage =
   | { type: 'canvas'; canvas: OffscreenCanvas; width: number; height: number }
   | { type: 'layout'; iterations: number };
 
-let layoutEngine: Awaited<ReturnType<typeof import('./index')['createLayout']>> | null = null;
+let layoutEngine: Awaited<ReturnType<typeof import('./core')['createLayout']>> | null = null;
 let offscreenCanvas: OffscreenCanvas | null = null;
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
 

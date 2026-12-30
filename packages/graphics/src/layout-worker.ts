@@ -16,7 +16,7 @@
  * manager.transferCanvas(canvasEl);
  * ```
  */
-import type { KnowledgeGraph } from './index';
+import type { KnowledgeGraph } from './core';
 
 export type WorkerResponse =
   | { type: 'ready'; nodeCount: number }
@@ -39,7 +39,7 @@ export function supportsOffscreenCanvas(): boolean {
 }
 
 export function createLayoutWorker(): LayoutWorkerManager {
-  const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+  const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
 
   let positionsCb: ((positions: Float32Array) => void) | null = null;
   let errorCb: ((message: string) => void) | null = null;
