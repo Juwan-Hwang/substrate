@@ -85,7 +85,7 @@ export function registerInstrumentation(config?: InstrumentationConfig) {
         return;
       }
 
-      const { startOTEL } = await import('@substrate-platform/observability');
+      const { startOTEL } = await import('@substrate-platform/observability/otel');
 
       // Parse headers from "key1=val1,key2=val2" format.
       const headers: Record<string, string> = {};

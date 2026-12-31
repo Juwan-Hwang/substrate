@@ -5,7 +5,10 @@
  * - `createLogger()`         structured JSON logs with trace correlation + OTel metrics
  * - `createHealthHandler()`  `application/health+json` liveness/readiness endpoint
  * - `createVitalsHandler()`  Core Web Vitals beacons → OTel histograms (see `reportWebVital`)
- * - `initSentry()` / `createPostHog()`  optional vendor integrations (optional peers)
+ *
+ * Vendor integrations (`initSentry`, `createPostHog`) live at the
+ * `@substrate-platform/observability/integrations` subpath so bundlers never
+ * try to resolve their optional peer dependencies unless you opt in.
  */
 export {
   createHealthHandler,
@@ -16,7 +19,6 @@ export {
   type HealthStatus,
   runHealthChecks,
 } from './health';
-export { createPostHog, initSentry, type PostHogConfig, type SentryConfig } from './integrations';
 export {
   createLogger,
   type LogEntry,

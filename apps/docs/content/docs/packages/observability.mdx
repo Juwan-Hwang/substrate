@@ -11,11 +11,12 @@ bun add @substrate-platform/observability
 
 | Import                                     | Contents                                                          |
 | ------------------------------------------ | ----------------------------------------------------------------- |
-| `@substrate-platform/observability`        | Everything below, plus `initSentry` and `createPostHog`           |
+| `@substrate-platform/observability`        | Everything below except the vendor integrations                   |
 | `@substrate-platform/observability/logger` | `createLogger`                                                    |
 | `@substrate-platform/observability/health` | `createHealthHandler`, `runHealthChecks` (no OTel import)         |
 | `@substrate-platform/observability/vitals` | `reportWebVital`, `createVitalsReporter`, `createVitalsHandler`   |
 | `@substrate-platform/observability/otel`   | `startOTEL`                                                       |
+| `@substrate-platform/observability/integrations` | `initSentry`, `createPostHog` (needs the optional peers)    |
 
 Import from the narrowest subpath you need — the client-side Web Vitals
 reporter, for example, should come from `/vitals`.
@@ -118,7 +119,10 @@ graceful shutdown on `SIGTERM`. In Next.js you rarely call it yourself —
 
 `initSentry({ dsn, environment, release?, tracesSampleRate? })` and
 `createPostHog({ apiKey, host? })` load `@sentry/nextjs` and `posthog-node`
-lazily. Both are **optional peer dependencies** — install them only if you
-use them.
+lazily from the `@substrate-platform/observability/integrations` subpath.
+Both are **optional peer dependencies** — install them only if you use them.
+They are deliberately not in the main entry: bundlers such as Turbopack try
+to resolve every `import()` they see, so a missing optional peer would break
+the build of any app that imports the barrel.
 
 See the [Observability guide](/docs/guides/observability) for Next.js wiring.

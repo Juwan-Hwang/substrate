@@ -138,6 +138,6 @@ level with `LOG_LEVEL`.
 
 ## 5. Optional vendors
 
-Install `@sentry/nextjs` or `posthog-node` only if you use them, then call
-`initSentry({ dsn, environment })` or `createPostHog({ apiKey })`. Both load
-their SDK lazily.
+Install `@sentry/nextjs` or `posthog-node` only if you use them, then import
+`initSentry({ dsn, environment })` or `createPostHog({ apiKey })` from
+`@substrate-platform/observability/integrations`. Both load their SDK lazily.

@@ -19,6 +19,10 @@
       "types": "./dist/health.d.ts",
       "import": "./dist/health.js"
     },
+    "./integrations": {
+      "types": "./dist/integrations.d.ts",
+      "import": "./dist/integrations.js"
+    },
     "./vitals": {
       "types": "./dist/vitals.d.ts",
       "import": "./dist/vitals.js"

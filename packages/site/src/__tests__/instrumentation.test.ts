@@ -17,7 +17,7 @@ const h = vi.hoisted(() => {
 });
 
 vi.mock('@substrate-platform/config/features', () => h.features);
-vi.mock('@substrate-platform/observability', () => ({ startOTEL: h.startOTEL }));
+vi.mock('@substrate-platform/observability/otel', () => ({ startOTEL: h.startOTEL }));
 
 import { registerInstrumentation } from '../instrumentation';
 
