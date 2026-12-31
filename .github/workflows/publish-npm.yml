@@ -331,10 +331,15 @@ jobs:
         working-directory: /tmp/registry-test
         run: |
           npm init -y
-          echo "Waiting 15s for npm registry propagation..."
-          sleep 15
-          echo "Installing @substrate-platform/contracts@canary from real npm registry..."
-          npm install --registry=https://registry.npmjs.org/ @substrate-platform/contracts@canary @substrate-platform/auth@canary @substrate-platform/config@canary @substrate-platform/wasm@canary @substrate-platform/observability@canary
+          # Freshly published versions can take minutes to reach every registry
+          # edge (ETARGET on a just-published dependency). Retry with backoff.
+          for i in $(seq 1 20); do
+            if npm install --registry=https://registry.npmjs.org/ --prefer-online @substrate-platform/contracts@canary @substrate-platform/auth@canary @substrate-platform/config@canary @substrate-platform/wasm@canary @substrate-platform/observability@canary; then
+              exit 0
+            fi
+            echo "Registry not consistent yet (attempt $i/20) — retrying in 15s"; sleep 15
+          done
+          exit 1
 
 
       - name: Verify Node.js import

@@ -42,6 +42,9 @@ RUN bun install --frozen-lockfile
 # ── Stage 2 · Builder ───────────────────────────────────────────────────
 FROM base AS builder
 WORKDIR /app
+# git: site builds read commit dates for sitemap lastmod / content metadata.
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
 
 # The site to build — override with --build-arg APP_DIR=examples/my-site
 ARG APP_DIR=examples/minimal-site
