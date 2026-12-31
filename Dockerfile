@@ -28,8 +28,9 @@ COPY . .
 # --ignore-scripts: skip the repo's git-hook installer (no .git in context).
 RUN --mount=type=cache,target=/root/.bun/install/cache \
     bun install --frozen-lockfile --ignore-scripts
-ENV NEXT_TELEMETRY_DISABLED=1
-RUN bunx turbo run build --filter="./${APP_DIR}..."
+ENV NEXT_TELEMETRY_DISABLED=1 NEXT_OUTPUT=standalone
+RUN bunx turbo run build --filter="./${APP_DIR}..." \
+ && mkdir -p "$APP_DIR/public"
 
 # ── Stage 3 · Runner ────────────────────────────────────────────────────
 FROM base AS runner
@@ -60,13 +61,15 @@ ENV NODE_ENV=production \
 RUN groupadd --system --gid 1001 bunjs \
  && useradd  --system --uid 1001 --gid 1001 --no-create-home --shell /usr/sbin/nologin bunjs
 
-# Runtime: the built workspace (per-workspace node_modules, package dist/
-# folders and the app's .next output).
-COPY --from=builder --chown=bunjs:bunjs /app ./
+# Runtime: Next's standalone output — only the traced server files and the
+# node_modules they need — plus the static assets it does not copy itself.
+COPY --from=builder --chown=bunjs:bunjs /app/$APP_DIR/.next/standalone ./
+COPY --from=builder --chown=bunjs:bunjs /app/$APP_DIR/.next/static     ./$APP_DIR/.next/static
+COPY --from=builder --chown=bunjs:bunjs /app/$APP_DIR/public           ./$APP_DIR/public
 
 USER bunjs
 EXPOSE 3000
 
-# `next start` honours $PORT and $HOSTNAME.
+# The standalone server honours $PORT and $HOSTNAME.
 WORKDIR /app/$APP_DIR
-CMD ["bun", "run", "start"]
+CMD ["bun", "server.js"]
