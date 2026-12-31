@@ -1,5 +1,11 @@
 # @substrate-platform/ui
 
+## 0.2.0-canary.16
+
+### Patch Changes
+
+- @substrate-platform/tokens@0.2.0-canary.16
+
 ## 0.2.0-canary.15
 
 ### Minor Changes

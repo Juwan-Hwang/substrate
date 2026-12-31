@@ -1,5 +1,16 @@
 # @substrate-platform/site
 
+## 0.2.0-canary.16
+
+### Patch Changes
+
+- 247e925: **Breaking:** `initSentry` and `createPostHog` moved from the main entry to `@substrate-platform/observability/integrations`. Turbopack resolves every `import()` it sees, so importing the barrel (which `@substrate-platform/site` does for OTel) failed the build of any app without the optional `@sentry/nextjs` / `posthog-node` peers. `@substrate-platform/site` now imports `startOTEL` from the `/otel` subpath.
+- Updated dependencies [247e925]
+  - @substrate-platform/observability@0.2.0-canary.16
+  - @substrate-platform/config@0.2.0-canary.16
+  - @substrate-platform/contracts@0.2.0-canary.16
+  - @substrate-platform/ui@0.2.0-canary.16
+
 ## 0.2.0-canary.15
 
 ### Minor Changes

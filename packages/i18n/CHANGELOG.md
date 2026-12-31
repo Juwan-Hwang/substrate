@@ -1,5 +1,7 @@
 # @substrate-platform/i18n
 
+## 0.2.0-canary.16
+
 ## 0.2.0-canary.15
 
 ### Minor Changes

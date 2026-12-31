@@ -1,6 +1,6 @@
 {
   "name": "@substrate-platform/i18n",
-  "version": "0.2.0-canary.15",
+  "version": "0.2.0-canary.16",
   "description": "Zero-dependency, type-safe i18n on native Intl: ICU plurals/select, locale negotiation and hreflang.",
   "license": "Apache-2.0",
   "type": "module",
