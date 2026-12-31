@@ -12,8 +12,9 @@
  * - transpilePackages: consume the raw TypeScript source of the five
  *   workspace packages directly, with no separate build step required.
  */
-import { nextHeaders } from '@substrate-platform/site/security';
+
 import { fileURLToPath } from 'node:url';
+import { nextHeaders } from '@substrate-platform/site/security';
 import type { NextConfig } from 'next';
 
 const isDev = process.env.NODE_ENV !== 'production';

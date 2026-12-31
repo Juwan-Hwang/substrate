@@ -12,8 +12,9 @@
  * postcss.config.mjs) rather than as a Turbopack loader rule, because
  * `lightningcss` is a CSS transformer library, not a webpack-style loader.
  */
-import { nextHeaders } from '@substrate-platform/site/security';
+
 import { fileURLToPath } from 'node:url';
+import { nextHeaders } from '@substrate-platform/site/security';
 import type { NextConfig } from 'next';
 
 const isDev = process.env.NODE_ENV !== 'production';
