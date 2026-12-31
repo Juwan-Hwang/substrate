@@ -57,3 +57,13 @@ describe('class name hygiene', () => {
     );
   });
 });
+
+describe('Switch accessible name (type-level)', () => {
+  it('requires a label, aria-label or aria-labelledby', () => {
+    // @ts-expect-error — a switch without an accessible name must not compile
+    const bad = <Switch checked onChange={() => {}} />;
+    const visible = <Switch checked onChange={() => {}} label="Wi-Fi" />;
+    expect(bad).toBeTruthy();
+    expect(visible.props.label).toBe('Wi-Fi');
+  });
+});

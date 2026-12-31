@@ -66,6 +66,20 @@ html:not(.dark) ::-webkit-scrollbar-thumb:hover {
   scrollbar-color: var(--substrate-bg-muted) transparent;
 }
 
+/* ── Accessible tinted ink ──
+   Status hues alone fail WCAG AA as small text on their own 10–25% tints
+   (e.g. #16a34a on its tint is 2.8:1). Mixing 40% of the theme's primary
+   text colour in darkens them in light mode and lightens them in dark mode,
+   keeping the hue while clearing 4.5:1 on every tint/hover state. */
+:root {
+  --substrate-ink-accent: color-mix(in srgb, var(--color-accent) 60%, var(--substrate-text-primary));
+  --substrate-ink-danger: color-mix(in srgb, var(--substrate-color-danger) 60%, var(--substrate-text-primary));
+  --substrate-ink-warning: color-mix(in srgb, var(--substrate-color-warning) 60%, var(--substrate-text-primary));
+  --substrate-ink-success: color-mix(in srgb, var(--substrate-color-success) 60%, var(--substrate-text-primary));
+  /* Solid accent fill dark enough for white text (≥ 4.5:1). */
+  --substrate-accent-solid: color-mix(in srgb, var(--color-accent) 85%, black);
+}
+
 /* ── Button System ── */
 .btn,
 .btn-ghost,
@@ -104,13 +118,13 @@ html:not(.dark) ::-webkit-scrollbar-thumb:hover {
 .btn-ghost.active {
   background-color: color-mix(in srgb, var(--color-accent) 12%, transparent);
   border-color: color-mix(in srgb, var(--color-accent) 25%, transparent);
-  color: var(--color-accent);
+  color: var(--substrate-ink-accent);
 }
 
 .btn-accent {
   background-color: color-mix(in srgb, var(--color-accent) 15%, transparent);
   border: 1px solid color-mix(in srgb, var(--color-accent) 25%, transparent);
-  color: var(--color-accent);
+  color: var(--substrate-ink-accent);
 }
 .btn-accent:hover:not(:disabled, [disabled], [aria-disabled="true"]) {
   background-color: color-mix(in srgb, var(--color-accent) 25%, transparent);
@@ -119,7 +133,7 @@ html:not(.dark) ::-webkit-scrollbar-thumb:hover {
 .btn-danger {
   background-color: color-mix(in srgb, var(--substrate-color-danger) 10%, transparent);
   border: 1px solid color-mix(in srgb, var(--substrate-color-danger) 20%, transparent);
-  color: var(--substrate-color-danger);
+  color: var(--substrate-ink-danger);
 }
 .btn-danger:hover:not(:disabled, [disabled], [aria-disabled="true"]) {
   background-color: color-mix(in srgb, var(--substrate-color-danger) 20%, transparent);
@@ -128,7 +142,7 @@ html:not(.dark) ::-webkit-scrollbar-thumb:hover {
 .btn-warning {
   background-color: color-mix(in srgb, var(--substrate-color-warning) 10%, transparent);
   border: 1px solid color-mix(in srgb, var(--substrate-color-warning) 20%, transparent);
-  color: var(--substrate-color-warning);
+  color: var(--substrate-ink-warning);
 }
 .btn-warning:hover:not(:disabled, [disabled], [aria-disabled="true"]) {
   background-color: color-mix(in srgb, var(--substrate-color-warning) 20%, transparent);
@@ -137,14 +151,14 @@ html:not(.dark) ::-webkit-scrollbar-thumb:hover {
 .btn-success {
   background-color: color-mix(in srgb, var(--substrate-color-success) 15%, transparent);
   border: 1px solid color-mix(in srgb, var(--substrate-color-success) 25%, transparent);
-  color: var(--substrate-color-success);
+  color: var(--substrate-ink-success);
 }
 .btn-success:hover:not(:disabled, [disabled], [aria-disabled="true"]) {
   background-color: color-mix(in srgb, var(--substrate-color-success) 25%, transparent);
 }
 
 .btn-primary {
-  background-color: var(--color-accent);
+  background-color: var(--substrate-accent-solid);
   color: var(--substrate-text-on-accent);
   box-shadow: 0 10px 15px -3px color-mix(in srgb, var(--color-accent) 30%, transparent);
 }
@@ -215,6 +229,15 @@ html:not(.dark) ::-webkit-scrollbar-thumb:hover {
   width: var(--substrate-switch-width);
   height: var(--substrate-switch-height);
 }
+.substrate-switch-label {
+  position: absolute;
+  left: calc(100% + 0.5rem);
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font-size: 0.875rem;
+  color: var(--substrate-text-primary);
+}
 .substrate-ios-switch input {
   opacity: 0;
   width: 0;
@@ -264,19 +287,19 @@ input:checked + .substrate-switch-slider:before {
 }
 .substrate-badge-accent {
   background: color-mix(in srgb, var(--color-accent) 15%, transparent);
-  color: var(--color-accent);
+  color: var(--substrate-ink-accent);
 }
 .substrate-badge-danger {
   background: color-mix(in srgb, var(--substrate-color-danger) 15%, transparent);
-  color: var(--substrate-color-danger);
+  color: var(--substrate-ink-danger);
 }
 .substrate-badge-warning {
   background: color-mix(in srgb, var(--substrate-color-warning) 15%, transparent);
-  color: var(--substrate-color-warning);
+  color: var(--substrate-ink-warning);
 }
 .substrate-badge-success {
   background: color-mix(in srgb, var(--substrate-color-success) 15%, transparent);
-  color: var(--substrate-color-success);
+  color: var(--substrate-ink-success);
 }
 
 /* ── Status Ring ── */

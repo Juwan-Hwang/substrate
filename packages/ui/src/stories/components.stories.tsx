@@ -68,11 +68,11 @@ export const Badges: StoryObj = {
 // ── Switch ──────────────────────────────────────────────────────────
 
 export const SwitchOn: StoryObj = {
-  render: () => <Switch checked onChange={() => {}} />,
+  render: () => <Switch checked onChange={() => {}} aria-label="Notifications" />,
 };
 
 export const SwitchOff: StoryObj = {
-  render: () => <Switch checked={false} onChange={() => {}} />,
+  render: () => <Switch checked={false} onChange={() => {}} label="Dark mode" />,
 };
 
 // ── Layout primitives ───────────────────────────────────────────────

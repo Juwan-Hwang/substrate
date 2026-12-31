@@ -109,16 +109,25 @@ export const GlassCard = ({ children, className, style, ...props }: GlassCardPro
   </div>
 );
 
-export type SwitchProps = {
+type SwitchBaseProps = {
   checked: boolean;
   onChange: (checked: boolean) => void;
   className?: string;
-  /** Accessible name; required when no visible label is associated. */
-  'aria-label'?: string;
   disabled?: boolean;
   name?: string;
   id?: string;
 };
+
+/**
+ * A switch must have an accessible name (WCAG 4.1.2) — enforced by the type:
+ * pass a visible `label`, an `aria-label`, or an `aria-labelledby` id.
+ */
+export type SwitchProps = SwitchBaseProps &
+  (
+    | { label: ReactNode; 'aria-label'?: never; 'aria-labelledby'?: never }
+    | { 'aria-label': string; label?: never; 'aria-labelledby'?: never }
+    | { 'aria-labelledby': string; label?: never; 'aria-label'?: never }
+  );
 
 export const Switch = ({
   checked,
@@ -127,7 +136,9 @@ export const Switch = ({
   disabled,
   name,
   id,
+  label,
   'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
 }: SwitchProps) => (
   <label className={cx('substrate-ios-switch', className)}>
     <input
@@ -135,6 +146,7 @@ export const Switch = ({
       role="switch"
       aria-checked={checked}
       aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
       checked={checked}
       disabled={disabled}
       name={name}
@@ -142,6 +154,7 @@ export const Switch = ({
       onChange={(e) => onChange(e.target.checked)}
     />
     <span className="substrate-switch-slider" aria-hidden="true" />
+    {label !== undefined && <span className="substrate-switch-label">{label}</span>}
   </label>
 );
 
