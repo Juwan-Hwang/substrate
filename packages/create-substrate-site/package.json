@@ -1,6 +1,6 @@
 {
   "name": "create-substrate-site",
-  "version": "0.1.1",
+  "version": "0.2.0-canary.0",
   "license": "Apache-2.0",
   "type": "module",
   "description": "Scaffolding CLI for Substrate \u2014 create a new site from the northstar consumer template.",
